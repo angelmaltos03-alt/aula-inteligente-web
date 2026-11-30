@@ -171,35 +171,8 @@ details{margin-top:10px}.result{background:#f7f9fc;border-left:4px solid var(--b
 <script>
 const IS_GITHUB_PAGES=window.location.hostname==="angelmaltos03-alt.github.io";
 const API_BASE_URL=IS_GITHUB_PAGES?"https://aula-inteligente-sjls.onrender.com":"";
-let apiPassword="";
-function apiAuthHeader(password=apiPassword){
- const bytes=new TextEncoder().encode("docente:"+password);
- let binary="";
- bytes.forEach(byte=>binary+=String.fromCharCode(byte));
- return "Basic "+btoa(binary);
-}
-async function ensureApiAccess(){
- if(!IS_GITHUB_PAGES||apiPassword)return;
- const password=window.prompt("Contraseña docente de AULA INTELIGENTE:");
- if(password===null||!password.trim())throw new Error("Necesitas introducir la contraseña docente para usar el motor de evaluación.");
- apiPassword=password;
- const response=await fetch(API_BASE_URL+"/api/auth-check",{headers:{Authorization:apiAuthHeader()}});
- if(!response.ok){
-  apiPassword="";
-  throw new Error(response.status===401?"Contraseña docente incorrecta. Inténtalo nuevamente.":"No se pudo validar el acceso al motor de AULA.");
- }
-}
 async function apiFetch(path,options={}){
- if(!IS_GITHUB_PAGES)return fetch(path,options);
- await ensureApiAccess();
- const headers=new Headers(options.headers||{});
- headers.set("Authorization",apiAuthHeader());
- const response=await fetch(API_BASE_URL+path,{...options,headers});
- if(response.status===401){
-  apiPassword="";
-  throw new Error("La sesión del motor venció o la contraseña ya no es válida. Vuelve a intentarlo.");
- }
- return response;
+ return fetch(API_BASE_URL+path,options);
 }
 const FIXED_WEIGHTS=Object.freeze({rubric:50,attendance:20,classActivities:30});
 const fresh=()=>({activity:{title:"",summary:"",deliverables:[],rubric:[],penalties:[],teacherNotes:"",subject:"",group:"",modality:"",partial:3},students:[],attendance:{},manualAttendancePeriods:{},attendanceCalendar:{year:new Date().getFullYear(),cuatrimestre:Math.floor(new Date().getMonth()/4)+1},gradingModes:{},rubricWeight:50,attendanceWeight:20,classActivitiesWeight:30,results:{}});
