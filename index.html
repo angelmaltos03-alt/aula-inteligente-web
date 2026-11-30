@@ -27,7 +27,7 @@ textarea{min-height:80px}input[type=file]{background:#f9fbff}input[type=checkbox
 table{width:100%;border-collapse:collapse;min-width:700px}td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line);font-size:13px}
 th{color:#667085;text-transform:uppercase;font-size:11px}.empty{text-align:center;color:var(--muted);padding:20px}
 .file-row{display:grid;grid-template-columns:1.3fr 1fr 120px auto;gap:8px;align-items:end}
-details{margin-top:10px}.result{background:#f7f9fc;border-left:4px solid var(--blue);padding:12px;border-radius:8px;margin-top:10px}
+details{margin-top:10px}.result{background:#f7f9fc;border-left:4px solid var(--blue);padding:12px;border-radius:8px;margin-top:10px}.feedback-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:10px 0;padding:12px;background:#fff;border:1px solid var(--line);border-radius:9px;font-size:13px}
 @media(max-width:700px){.grid,.fields{grid-template-columns:1fr 1fr}.wide{grid-column:auto}.file-row{grid-template-columns:1fr 1fr}.file-row .filename{grid-column:1/-1}header{padding:17px}.card{padding:14px}}
 </style>
 </head>
@@ -1941,7 +1941,7 @@ function scoreCriterion(criterion,documentText,activityContext={}){
  const matched=[...new Set([...coreMatched.map(x=>x.found),...detailMatched.map(x=>x.found),...contextMatched.map(x=>x.found)])];
  const excerpt=sentenceEvidence(fullText,matched);
  const comment=apaReferenceCredit
-  ?"Se reconoce el criterio de APA como cumplido porque el trabajo incluye un apartado con referencias o bibliografía. En este modo no se descuentan puntos por sangría, cursivas, orden o puntuación de cada referencia."
+  ?"Se localizó un apartado con referencias o bibliografía. Esta comprobación confirma su presencia, pero no certifica que las fuentes ni su formato cumplan APA. Revisa manualmente la pertinencia y presentación de las referencias."
   :provisionalCredit
   ?"No se detectó una coincidencia clara para este criterio, pero el documento contiene desarrollo suficiente. Se asigna 50% provisional para evitar convertir una limitación del reconocimiento textual en un cero automático. Requiere validación manual."
   :coverage>0
@@ -1978,7 +1978,7 @@ function evaluateWorkLocally({text,student,rubric,penalties,selections,lateDays,
   return {
    id:c.id,name:c.name,maxPoints,points:score.points,originalMaxPoints,originalEarnedPoints,
    detectedCoverage,appliedCoverage,gradingMode:mode,
-   evidence:score.apaReferenceCredit?"Apartado de referencias o bibliografía presente; criterio APA reconocido como cumplido.":score.matched.length?"Conceptos relacionados: "+score.matched.join(", ")+". Nivel: "+score.evidenceLevel+".":"No se detectó coincidencia suficiente; requiere revisión docente.",
+   evidence:score.apaReferenceCredit?"Apartado de referencias o bibliografía localizado; su calidad y formato APA requieren revisión.":score.matched.length?"Conceptos relacionados: "+score.matched.join(", ")+". Nivel: "+score.evidenceLevel+".":"No se detectó coincidencia suficiente; requiere revisión docente.",
    evidenceExcerpt:score.evidenceExcerpt,comment:score.comment,
    coverage:score.coverage,coreCoverage:score.coreCoverage,detailCoverage:score.detailCoverage,
    apaReferenceCredit:score.apaReferenceCredit,structureLabel:score.structureLabel,evidenceLevel:score.evidenceLevel,
@@ -2343,6 +2343,117 @@ $("evaluateBatch").onclick=async()=>{
  for(let i=0;i<files.length;i++){ $("batchStatus").textContent="Revisando "+(i+1)+"/"+files.length;try{await evalOne(files[i]);ok++}catch(e){errors.push(files[i].file.name+": "+e.message)}save()}
  b.disabled=false;$("batchStatus").textContent=ok+" revisados; "+errors.length+" errores.";if(errors.length)alert(errors.join("\n"));tab("grades");
 };
+
+function buildDmaxFeedback(student,e){
+ const partial=Number(e.partial)||Number(db.activity.partial)||3;
+ const year=Number(e.academicYear)||attendanceCalendarValues().year;
+ const term=Number(e.cuatrimestre)||attendanceCalendarValues().cuatrimestre;
+ const attendance=partialAttendance(student,partial,year,term);
+ const period=partialDefinition(partial);
+ const fmt=(value,decimals=2)=>Number.isFinite(Number(value))?Number(value).toFixed(decimals):"0.00";
+ const lines=[];
+ const subject=String(db.activity.subject||"").trim();
+ const activity=String(db.activity.title||"Actividad académica").trim();
+ const group=String(db.activity.group||student.group||"").trim();
+ const modality=String(db.activity.modality||student.modality||"").trim();
+ const mode=e.gradingModeLabel||(e.gradingMode==="duro"?"Modo duro":"Modo normal");
+ const sourceTotal=Number(e.sourceRubricTotal??db.activity.sourceRubricTotal??50)||50;
+ lines.push("AULA INTELIGENTE | RETROALIMENTACIÓN ACADÉMICA");
+ if(subject)lines.push("Materia: "+subject);
+ lines.push("Actividad: "+activity);
+ if(group||modality)lines.push("Grupo: "+(group||"No especificado")+(modality?" · "+(modality==="sabatino"?"Sabatino":modality==="dominical"?"Dominical":modality):""));
+ lines.push("Parcial: "+period.label+" (S"+period.start+"–S"+period.end+")");
+ lines.push("Alumno: "+student.name);
+ lines.push("Modo de evaluación: "+mode);
+ lines.push("CALIFICACIÓN FINAL: "+(e.finalGrade10==null?"PENDIENTE":fmt(e.finalGrade10)+"/10"));
+ if(e.missingComponents?.length)lines.push("Para completar la calificación falta registrar: "+e.missingComponents.join(" y ")+".");
+ lines.push("");
+ lines.push("1. EVALUACIÓN DEL TRABAJO Y RÚBRICA (50%)");
+ lines.push("Puntaje antes de penalizaciones: "+fmt(e.originalRawActivityScore??e.rawActivityScore)+"/"+fmt(sourceTotal)+" puntos originales.");
+ if(e.penaltiesApplied?.length){
+  lines.push("Penalizaciones aplicadas:");
+  e.penaltiesApplied.forEach(p=>lines.push("• "+p.name+": −"+fmt(p.originalDeduction)+" puntos."));
+ }else if(!e.disqualified){
+  lines.push("Penalizaciones aplicadas: ninguna.");
+ }
+ if(e.disqualified){
+  lines.push("La rúbrica quedó invalidada por la regla confirmada por el docente: "+(e.disqualificationReasons||[]).join(", ")+". El componente de rúbrica aporta 0 puntos.");
+ }else{
+  lines.push("Puntaje ajustado después de penalizaciones: "+fmt(e.adjustedOriginalActivityScore??e.adjustedActivityScore)+"/"+fmt(sourceTotal)+" puntos originales.");
+ }
+ lines.push("Aporte de la rúbrica a la calificación final: "+fmt(e.weightedComponents?.rubric)+"/5.00 puntos.");
+ lines.push("");
+ lines.push("Detalle por criterio:");
+ (e.criterionScores||[]).forEach((c,index)=>{
+  const earned=Number(c.originalEarnedPoints??c.points)||0;
+  const maximum=Number(c.originalMaxPoints??c.maxPoints)||0;
+  const detected=Number(c.detectedCoverage??c.coverage)||0;
+  let status;
+  if(c.provisionalCredit)status="Crédito provisional; requiere revisión docente";
+  else if(c.apaReferenceCredit)status="Apartado localizado; formato y calidad por verificar";
+  else if(detected>=80)status="Alta coincidencia de señales de evidencia";
+  else if(detected>=60)status="Coincidencia parcial; revisar el desarrollo";
+  else status="Poca evidencia textual localizada; revisar manualmente";
+  lines.push((index+1)+". "+c.name+": "+fmt(earned)+"/"+fmt(maximum)+" puntos. "+status+".");
+  const note=String(c.comment||c.evidence||"").trim();
+  if(note)lines.push("   Observación: "+note);
+  if(c.evidenceExcerpt)lines.push("   Fragmento localizado: “"+String(c.evidenceExcerpt).replace(/[“”]/g,'"')+"”");
+ });
+ if(!(e.criterionScores||[]).length)lines.push("No hay criterios desglosados disponibles.");
+ lines.push("");
+ lines.push("2. ASISTENCIA (20%)");
+ if(attendance){
+  const present=Number(attendance.present)||0;
+  const late=Number(attendance.late)||0;
+  const absent=Number(attendance.absent)||0;
+  const excused=Number(attendance.excused)||0;
+  const blanks=Number(attendance.blankSessions)||0;
+  const converted=Number(attendance.lateConvertedToAbsence)||0;
+  const equivalents=Number(attendance.equivalentAbsences??(absent+converted))||0;
+  lines.push("Sesiones del parcial: "+(attendance.eligibleSessions??attendance.sessions??"—")+".");
+  lines.push("Asistencias: "+present+" · Retardos: "+late+" · Faltas registradas: "+absent+" · Justificantes: "+excused+".");
+  if(attendance.source==="manual"){
+   lines.push("Sesiones pendientes de captura: "+(attendance.pendingSessions||0)+".");
+  }else{
+   lines.push("Celdas vacías: "+blanks+".");
+  }
+  lines.push("Retardos convertidos en falta (cada 3 retardos = 1 falta): "+converted+".");
+  lines.push("Faltas equivalentes consideradas: "+equivalents+".");
+  lines.push("Los justificantes se excluyen del denominador. Sesiones consideradas en el cálculo: "+(attendance.denominator??"pendiente")+".");
+  lines.push("Porcentaje de asistencia: "+(attendance.attendancePct==null?"PENDIENTE":fmt(attendance.attendancePct,1)+"%")+".");
+  lines.push("Aporte de asistencia a la calificación final: "+fmt(e.weightedComponents?.attendance)+"/2.00 puntos.");
+ }else{
+  lines.push("No hay registro de asistencia para este alumno y parcial. El componente queda pendiente; no se considera como 100%.");
+ }
+ lines.push("");
+ lines.push("3. ACTIVIDADES EN CLASE (30%)");
+ lines.push("Cumplimiento registrado: "+(e.classActivitiesPct==null?"PENDIENTE":fmt(e.classActivitiesPct,1)+"%")+".");
+ lines.push("Aporte a la calificación final: "+fmt(e.weightedComponents?.classActivities)+"/3.00 puntos.");
+ lines.push("");
+ lines.push("4. PUNTOS EXTRA");
+ lines.push("Puntos extra asignados: "+fmt(e.bonusPoints||0)+((e.bonusPoints||0)===1?" punto.":" puntos."));
+ lines.push("Puntos extra efectivamente aplicados: "+fmt(e.bonusApplied||0)+".");
+ if(student.extraPointReason)lines.push("Motivo registrado: "+student.extraPointReason+".");
+ lines.push("");
+ lines.push("5. OBSERVACIONES Y RECOMENDACIONES");
+ const low=(e.criterionScores||[]).filter(c=>Number(c.detectedCoverage??c.coverage)<60||c.provisionalCredit);
+ const high=(e.criterionScores||[]).filter(c=>Number(c.detectedCoverage??c.coverage)>=80&&!c.provisionalCredit);
+ if(high.length)lines.push("Criterios con mayor coincidencia de evidencia: "+high.map(c=>c.name).join("; ")+".");
+ if(low.length){
+  lines.push("Criterios que necesitan revisión o mayor desarrollo:");
+  low.forEach(c=>lines.push("• "+c.name+": "+(c.provisionalCredit?"el sistema asignó crédito provisional; valida el contenido.":String(c.comment||"No se localizó suficiente evidencia textual.") )));
+ }else{
+  lines.push("No se detectaron criterios con baja coincidencia textual. Esto no sustituye la revisión de exactitud, profundidad y calidad del contenido.");
+ }
+ if(e.teacherReview?.length){
+  lines.push("Puntos de revisión docente:");
+  e.teacherReview.slice(0,5).forEach(item=>lines.push("• "+item));
+ }
+ lines.push("");
+ lines.push("Nota: la herramienta localiza texto, conceptos relacionados y estructura documental. No determina por sí sola la exactitud, profundidad, originalidad ni calidad del razonamiento. La calificación y las observaciones deben ser validadas por el docente.");
+ return lines.join("\n");
+}
+
 function recalculateAllFinals(){
  db.students.forEach(s=>{
   partialResultsForStudent(s.id).forEach(e=>{
@@ -2374,7 +2485,7 @@ function recalculateAllFinals(){
    "Calificación final: "+(e.finalGrade10==null?"pendiente":e.finalGrade10+"/10")+"."
   ];
   const areas=weak.length?"ASPECTOS QUE NECESITAS REFORZAR: "+weak.slice(0,3).map(c=>c.name+" ("+(c.originalEarnedPoints??c.points)+"/"+(c.originalMaxPoints??c.maxPoints)+" pts originales). "+(c.evidence||"No se identificaron suficientes coincidencias textuales para este criterio.")).join(" ")+" El porcentaje bajo refleja falta de señales de texto, no una comprobación automática de que tu contenido sea incorrecto.":"No se detectaron criterios por debajo del 60% de coincidencia textual. Aun así, revisa la calidad y profundidad de cada apartado con tu docente.";
-  e.studentFeedback="Hola, "+s.name+". Tu calificación final es "+(e.finalGrade10==null?"pendiente":e.finalGrade10.toFixed(2)+"/10")+". "+details.join(" ")+" "+areas+" Recuerda que la revisión local identifica coincidencias de texto; el docente valida el contenido y la calificación.";
+  e.studentFeedback=buildDmaxFeedback(s,e);
   });
  });
 }
@@ -2395,9 +2506,9 @@ function drawGrades(){
   const sourceTotal=e.sourceRubricTotal??db.activity.sourceRubricTotal??50;
   const gradePartial=partialDefinition(e.partial||db.activity.partial||3);
   const breakdown='<div class="line"><b>Desglose de calificación · '+gradePartial.label+' · '+attendancePeriodLabel(e.academicYear??attendanceCalendarValues().year,e.cuatrimestre??attendanceCalendarValues().cuatrimestre)+' (S'+gradePartial.start+'–S'+gradePartial.end+')</b><div class="row"><span class="grow">Rúbrica obtenida antes de descuentos</span><b>'+(e.originalRawActivityScore??e.rawActivityScore??"—")+'/'+sourceTotal+' pts originales · '+(e.rawActivityScore??"—")+'/100 internos</b></div><div class="row"><span class="grow">Penalizaciones aprobadas</span><b>−'+(e.totalDeductionsOriginal??0)+'/'+sourceTotal+' pts originales · equiv. −'+(e.totalDeductions??0)+'/100</b></div><div class="row"><span class="grow">Rúbrica ajustada ('+(e.weights?.rubric??db.rubricWeight)+'%)</span><b>'+(e.adjustedOriginalActivityScore??e.adjustedActivityScore??"—")+'/'+sourceTotal+' pts originales · '+(e.adjustedActivityScore??"—")+'/100 internos · aporta '+(e.weightedComponents?.rubric??"—")+'</b></div><div class="row"><span class="grow">Asistencia · '+gradePartial.label+' (S'+gradePartial.start+'–S'+gradePartial.end+') ('+(e.weights?.attendance??db.attendanceWeight)+'%)</span><b>'+(e.attendancePct==null?"Pendiente":e.attendancePct+"%")+' · aporta '+(e.weightedComponents?.attendance??"—")+'</b></div><div class="row"><span class="grow">Actividades de clase ('+(e.weights?.classActivities??db.classActivitiesWeight)+'%)</span><b>'+(e.classActivitiesPct==null?"Pendiente":e.classActivitiesPct+"%")+' · aporta '+(e.weightedComponents?.classActivities??"—")+'</b></div><div class="row"><span class="grow">Calificación base</span><b>'+(e.baseGrade10==null?"Pendiente":e.baseGrade10.toFixed(2)+"/10")+'</b></div><div class="row"><span class="grow">Punto extra asignado '+(s.extraPointReason?"("+esc(s.extraPointReason)+")":"")+'</span><b>'+(e.bonusPoints??0).toFixed(2)+' · aplicado +'+(e.bonusApplied??0).toFixed(2)+'</b></div><div class="row"><span class="grow"><b>Calificación final</b></span><b>'+(e.finalGrade10==null?"Pendiente":e.finalGrade10.toFixed(2)+"/10")+'</b></div></div>';
-  return '<div class="card"><div class="row"><div class="grow"><b>'+esc(s.name)+'</b><div class="muted">'+esc(e.fileName||s.workName||"")+'</div></div><div><span class="pill">Calificación final</span><br><span class="pill">'+esc(e.gradingModeLabel||(e.gradingMode==="duro"?"Modo duro":"Modo normal"))+'</span><br><strong style="font-size:28px">'+(e.finalGrade10==null?"PENDIENTE":e.finalGrade10.toFixed(2)+"/10")+'</strong></div></div>'+(e.disqualified?'<div class="notice"><b>EVIDENCIA INVALIDADA · 0/100 EN RÚBRICA.</b> Causa comprobada: '+esc((e.disqualificationReasons||[]).join(", "))+'. La asistencia y las actividades de clase se calculan de acuerdo con sus porcentajes independientes.</div>':"")+(e.missingComponents?.length?'<div class="notice">Falta capturar: '+esc(e.missingComponents.join(", "))+' para completar la calificación.</div>':"")+(e.needsTeacherReview?'<div class="notice"><b>Revisión docente pendiente.</b> Algunos criterios recibieron crédito provisional o requieren validación. Revisa la evidencia y los fragmentos antes de cerrar la calificación.</div>':"")+'<div class="result"><b>Retroalimentación para el alumno</b><p>'+esc(e.studentFeedback||e.feedback||"Revisa los criterios y evidencias con tu docente.")+'</p><button class="secondary" data-copy-feedback="'+s.id+'" data-copy-partial="'+(e.partial||db.activity.partial||3)+'">Copiar retroalimentación</button></div>'+assignmentPanel+breakdown+'<details><summary>Ver criterios, evidencias y revisión docente</summary>'+criteria+'<p><b>Observaciones del motor local</b></p><ul>'+(e.teacherReview||[]).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><p class="muted">'+esc(e.disclaimer)+'</p></details></div>';
+  return '<div class="card"><div class="row"><div class="grow"><b>'+esc(s.name)+'</b><div class="muted">'+esc(e.fileName||s.workName||"")+'</div></div><div><span class="pill">Calificación final</span><br><span class="pill">'+esc(e.gradingModeLabel||(e.gradingMode==="duro"?"Modo duro":"Modo normal"))+'</span><br><strong style="font-size:28px">'+(e.finalGrade10==null?"PENDIENTE":e.finalGrade10.toFixed(2)+"/10")+'</strong></div></div>'+(e.disqualified?'<div class="notice"><b>EVIDENCIA INVALIDADA · 0/100 EN RÚBRICA.</b> Causa comprobada: '+esc((e.disqualificationReasons||[]).join(", "))+'. La asistencia y las actividades de clase se calculan de acuerdo con sus porcentajes independientes.</div>':"")+(e.missingComponents?.length?'<div class="notice">Falta capturar: '+esc(e.missingComponents.join(", "))+' para completar la calificación.</div>':"")+(e.needsTeacherReview?'<div class="notice"><b>Revisión docente pendiente.</b> Algunos criterios recibieron crédito provisional o requieren validación. Revisa la evidencia y los fragmentos antes de cerrar la calificación.</div>':"")+'<div class="result"><b>Reporte individual listo para DMAX</b><div class="feedback-text">'+esc(e.studentFeedback||e.feedback||"Revisa los criterios y evidencias con tu docente.")+'</div><button class="secondary" data-copy-feedback="'+s.id+'" data-copy-partial="'+(e.partial||db.activity.partial||3)+'">Copiar para DMAX</button></div>'+assignmentPanel+breakdown+'<details><summary>Ver criterios, evidencias y revisión docente</summary>'+criteria+'<p><b>Observaciones del motor local</b></p><ul>'+(e.teacherReview||[]).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><p class="muted">'+esc(e.disclaimer)+'</p></details></div>';
  }).join("")||'<div class="empty">Aún no hay trabajos revisados.</div>';
- $("gradeCards").querySelectorAll("[data-copy-feedback]").forEach(b=>b.onclick=async()=>{const s=db.students.find(s=>s.id===b.dataset.copyFeedback),e=getPartialResult(b.dataset.copyFeedback,Number(b.dataset.copyPartial));if(!s||!e)return;try{await navigator.clipboard.writeText(e.studentFeedback||"");b.textContent="Copiado";setTimeout(()=>b.textContent="Copiar retroalimentación",1500)}catch(err){alert("No se pudo copiar. Selecciona y copia el texto manualmente.")}});
+ $("gradeCards").querySelectorAll("[data-copy-feedback]").forEach(b=>b.onclick=async()=>{const s=db.students.find(s=>s.id===b.dataset.copyFeedback),e=getPartialResult(b.dataset.copyFeedback,Number(b.dataset.copyPartial));if(!s||!e)return;try{await navigator.clipboard.writeText(e.studentFeedback||"");b.textContent="Copiado";setTimeout(()=>b.textContent="Copiar para DMAX",1500)}catch(err){alert("No se pudo copiar. Selecciona y copia el texto manualmente.")}});
 }
 function csv(name,rows){const data="\ufeff"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const url=URL.createObjectURL(new Blob([data],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
 $("exportGrades").onclick=()=>{
