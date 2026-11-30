@@ -1,0 +1,508 @@
+let evidenceBank = [];
+
+function aulaGetCalibrationExamples(criterion){
+  const target = norm(criterion?.name || "");
+  if (!target) return [];
+  return evidenceBank.flatMap(sample => (sample.criteria || [])
+    .filter(item => norm(item.name || "") === target)
+    .map(item => ({
+      teacher_label: sample.level || "Referencia docente",
+      teacher_note: sample.teacherNote || "",
+      points: Number(item.points) || 0,
+      maximum_points: Number(item.maxPoints) || 0,
+      percentage: Number(item.maxPoints) > 0 ? Math.round(Number(item.points) / Number(item.maxPoints) * 100) : 0,
+      evidence_excerpt: String(item.sourceExcerpt || item.evidence || "").slice(0, 420)
+    })))
+    .slice(0, 2);
+}
+
+(function(){
+"use strict";
+const featureState = { similarity:[], exam:null, examVariant:"A", attempts:[], generated:null };
+const featureStop = new Set(("a al algo algunos ante antes como con contra cual cuando de del desde donde durante e el ella ellas ellos en entre era es esa esas ese eso esos esta estaba estaban estas este esto estos fue fueron ha hacia hasta hay la las le les lo los mas más me mi mis mucha muchas mucho muchos muy nada ni no nos o otra otras otro otros para pero poco por porque que quien se se sea segun sin sobre son su sus te tiene toda todas todo todos tras tu tus un una unas uno unos y ya actividad actividades alumno alumnos docente materia grupo entrega trabajo instituto universidad objetivo rubrica rúbrica evaluacion evaluación").split(/\s+/));
+const $f = id => document.getElementById(id);
+const escapeF = value => esc(value == null ? "" : String(value));
+const asArray = value => Array.isArray(value) ? value : [];
+const makeId = prefix => prefix + "-" + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
+const activeFeatureStudents = () => typeof activeStudents === "function" ? activeStudents() : [];
+const resultForStudent = student => typeof getPartialResult === "function" ? getPartialResult(student.id, Number(db.activity.partial) || 3) : null;
+const localModelReady = () => typeof localLLMEngine !== "undefined" && !!localLLMEngine;
+const downloadText = (filename, content, type) => {
+  const blob = new Blob([content], {type:type || "text/plain;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1200);
+};
+const updateSelect = (id, html) => { const el=$f(id); if(el) el.innerHTML=html; };
+const ensureModel = () => {
+  if (!localModelReady()) throw new Error("Primero prepara Qwen3.5 en el Panel docente. Estas herramientas usan la misma IA local.");
+};
+const FEATURE_TUTOR_SYSTEM = "Eres un tutor académico universitario en español. Acompaña al estudiante con paciencia, claridad y exigencia. Usa la consigna, rúbrica, retroalimentación y fragmentos del trabajo proporcionados. No inventes contenido que no esté en el contexto. No redactes el trabajo completo para que lo entregue como propio; guía con explicaciones, pasos, preguntas y ejercicios. Distingue hechos de sugerencias. Devuelve únicamente JSON válido.";
+const FEATURE_GENERATOR_SYSTEM = "Eres diseñador instruccional universitario. Diseña una actividad clara, viable y evaluable en español, alineada con el tema, nivel y duración indicados. La rúbrica debe contener entre 4 y 6 criterios y sumar exactamente 50 puntos. Cada criterio debe tener una descripción observable y verificable. Evita instrucciones ambiguas y no inventes normas institucionales. Devuelve únicamente JSON válido.";
+const FEATURE_EXAM_SYSTEM = "Eres un especialista en evaluación universitaria. Genera preguntas claras en español, con una sola respuesta correcta y distractores plausibles. Evita ambigüedades, preguntas capciosas y respuestas que dependan de información no incluida en el temario. En opción múltiple entrega cuatro opciones distintas y correct_answer debe coincidir literalmente con una. En verdadero/falso usa Verdadero o Falso. Devuelve únicamente JSON válido.";
+const nav = document.querySelector(".tabs");
+nav.insertAdjacentHTML("beforeend",
+  '<button class="tab" data-tab="similarity">5 · Similitud</button>'+
+  '<button class="tab" data-tab="verifiedEvidence">6 · Evidencia</button>'+
+  '<button class="tab" data-tab="tutor">7 · Tutor IA</button>'+
+  '<button class="tab" data-tab="generator">8 · Generador</button>'+
+  '<button class="tab" data-tab="exam">9 · Modo examen</button>'+
+  '<button class="tab" data-tab="evidenceBank">10 · Banco</button>'
+);
+const featureMarkup = [
+'<section id="similarity" class="panel"><div class="card">',
+'<h1>Comparador de similitud entre trabajos</h1><p class="sub">Compara las entregas cargadas del grupo actual y localiza fragmentos compartidos. Los documentos se procesan en este navegador.</p>',
+'<div class="row"><div class="grow"><span class="pill" id="similarityFileCount">0 trabajos listos</span><p class="muted">Se comparan archivos asignados a alumnos distintos. Los textos demasiado cortos se marcan como no concluyentes.</p></div><button class="primary" id="runSimilarity">Analizar similitud</button></div>',
+'<div class="notice">Una coincidencia textual no demuestra plagio ni identifica quién copió a quién. Portadas, instrucciones comunes, bibliografía y plantillas pueden generar coincidencias. Revisa los fragmentos y escucha a los estudiantes antes de tomar una decisión.</div>',
+'<div id="similaritySummary" class="muted">Carga al menos dos trabajos y ejecuta el análisis.</div><div id="similarityResults"></div>',
+'</div></section>',
+'<section id="verifiedEvidence" class="panel"><div class="card">',
+'<h1>Evidencia verificable por criterio</h1><p class="sub">Consulta qué fragmento exacto utilizó la IA para justificar cada puntuación. Cada cita se contrasta con el bloque original que recibió el modelo.</p>',
+'<div class="notice good">Un criterio sin cita textual verificada no debe considerarse demostrado automáticamente. La calificación sigue siendo una propuesta que debes revisar.</div>',
+'<div class="row"><div class="grow"><span class="pill" id="verifiedEvidenceCount">0 fragmentos verificados</span></div><button class="secondary" id="refreshVerifiedEvidence">Actualizar evidencias</button></div>',
+'<div id="verifiedEvidenceList"></div></div></section>',
+'<section id="tutor" class="panel"><div class="card">',
+'<h1>Tutor IA por alumno</h1><p class="sub">El tutor utiliza la actividad, la rúbrica, el resultado y el trabajo del alumno para explicar qué mejorar y proponer ejercicios personalizados.</p>',
+'<div class="fields"><div class="field"><label for="tutorStudent">Alumno</label><select id="tutorStudent"><option value="">Selecciona un alumno</option></select></div><div class="field"><label for="tutorFocus">Criterio a reforzar (opcional)</label><select id="tutorFocus"><option value="">Diagnóstico general</option></select></div>',
+'<div class="field wide"><label for="tutorQuestion">¿Qué quieres que explique o practiquen?</label><textarea id="tutorQuestion" rows="3" placeholder="Ej. No entiendo cómo aplicar el modelo de intervención en un caso real."></textarea></div></div>',
+'<div class="actions"><button class="primary" id="runTutor">Iniciar tutoría personalizada</button><span class="muted" id="tutorStatus">Requiere el modelo local preparado y un alumno seleccionado.</span></div>',
+'<div id="tutorResponse"></div></div></section>',
+'<section id="generator" class="panel"><div class="card">',
+'<h1>Generador inteligente de actividades</h1><p class="sub">Diseña una actividad completa a partir de la materia y el tema. La IA propone instrucciones, entregables y una rúbrica de 50 puntos lista para revisar.</p>',
+'<div class="fields"><div class="field"><label for="genSubject">Materia</label><input id="genSubject" placeholder="Ej. Desarrollo Organizacional"></div><div class="field"><label for="genTopic">Tema o unidad</label><input id="genTopic" placeholder="Ej. Modelos de intervención en D.O."></div>',
+'<div class="field"><label for="genLevel">Nivel / semestre</label><input id="genLevel" placeholder="Ej. Licenciatura, 4.º semestre"></div><div class="field"><label for="genDuration">Duración estimada</label><select id="genDuration"><option>60 minutos</option><option selected>90 minutos</option><option>2 horas</option><option>Una semana</option><option>Dos semanas</option></select></div>',
+'<div class="field"><label for="genProduct">Producto esperado</label><select id="genProduct"><option>Investigación técnica</option><option>Estudio de caso</option><option>Presentación y exposición</option><option>Mapa conceptual o comparativo</option><option>Proyecto aplicado</option><option>Reporte escrito</option></select></div><div class="field"><label for="genDifficulty">Complejidad</label><select id="genDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div>',
+'<div class="field wide"><label for="genLearning">Aprendizaje esperado o propósito (opcional)</label><textarea id="genLearning" rows="3" placeholder="Qué debe saber o demostrar el estudiante al terminar."></textarea></div></div>',
+'<button class="primary" id="generateActivity">Generar actividad con IA local</button><span class="muted" id="generatorStatus"></span><div id="generatedActivityPreview"></div>',
+'<div class="notice">La rúbrica generada suma 50 puntos originales y se normaliza internamente para la ponderación institucional. Revisa los criterios y ajusta la actividad antes de guardarla.</div>',
+'</div></section>',
+'<section id="exam" class="panel"><div class="card">',
+'<h1>Modo examen</h1><p class="sub">Genera exámenes por tema, crea versiones A y B con orden y opciones mezcladas, permite responderlos y califica automáticamente las preguntas objetivas.</p>',
+'<div class="fields"><div class="field"><label for="examSubject">Materia</label><input id="examSubject" placeholder="Ej. Metrología y normalización"></div><div class="field"><label for="examTopic">Temas o unidad</label><textarea id="examTopic" rows="2" placeholder="Pega los temas que entrarán en el examen."></textarea></div>',
+'<div class="field"><label for="examCount">Número de preguntas</label><select id="examCount"><option value="5">5</option><option value="8" selected>8</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></div><div class="field"><label for="examType">Tipo de reactivos</label><select id="examType"><option value="multiple">Opción múltiple</option><option value="truefalse">Verdadero / falso</option><option value="mixed" selected>Mixto</option></select></div>',
+'<div class="field"><label for="examDuration">Duración</label><select id="examDuration"><option>20 minutos</option><option selected>40 minutos</option><option>60 minutos</option><option>90 minutos</option></select></div><div class="field"><label for="examDifficulty">Dificultad</label><select id="examDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div></div>',
+'<button class="primary" id="generateExam">Crear examen A/B con IA local</button> <span class="muted" id="examStatus"></span><div id="examWorkArea" hidden>',
+'<div class="row" style="margin:16px 0"><div class="grow"><b id="examTitle"></b><div class="muted" id="examMeta"></div></div><label>Versión <select id="examVariantSelect" style="width:auto"><option value="A">A</option><option value="B">B</option></select></label><button class="secondary" id="printExam">Imprimir versión</button></div>',
+'<div id="examPrintArea" class="exam-paper"></div><details><summary>Clave de respuestas para el docente</summary><div id="examAnswerKey"></div></details>',
+'<div class="card"><h2>Aplicar examen / simulador</h2><div class="field"><label for="examStudentName">Nombre del estudiante</label><input id="examStudentName" placeholder="Nombre completo"></div><div id="examAttemptQuestions"></div><button class="primary" id="gradeExamAttempt">Calificar respuestas objetivas</button><div id="examAttemptResult"></div></div>',
+'<div class="actions"><button class="secondary" id="exportExamAttempts">Exportar resultados CSV</button><button class="secondary" id="exportExamKey">Exportar clave CSV</button></div>',
+'</div><div class="notice">El modo examen califica automáticamente opción múltiple y verdadero/falso. Es un simulador supervisado, no un sistema de examen remoto seguro ni de vigilancia; las respuestas y resultados viven únicamente en esta sesión.</div>',
+'</div></section>',
+'<section id="evidenceBank" class="panel"><div class="card">',
+'<h1>Banco de evidencias académicas</h1><p class="sub">Conserva ejemplos de trabajos que tú hayas validado como excelentes, satisfactorios o en desarrollo. En futuras evaluaciones, los ejemplos del mismo criterio podrán usarse como referencias de calibración.</p>',
+'<div class="fields"><div class="field"><label for="bankSourceFile">Trabajo evaluado para guardar</label><select id="bankSourceFile"><option value="">Selecciona una entrega revisada</option></select></div><div class="field"><label for="bankLevel">Valoración docente del ejemplo</label><select id="bankLevel"><option value="Excelente">Excelente</option><option value="Satisfactorio" selected>Satisfactorio</option><option value="En desarrollo">En desarrollo</option></select></div>',
+'<div class="field wide"><label for="bankTeacherNote">Nota para recordar por qué es un buen ejemplo (opcional)</label><textarea id="bankTeacherNote" rows="2" placeholder="Ej. Explica el concepto, lo aplica al caso y fundamenta la decisión."></textarea></div></div>',
+'<div class="row"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="bankAnonymize" checked> Sustituir el nombre completo detectado del alumno antes de guardar</label></div>',
+'<button class="primary" id="saveEvidenceSample">Guardar ejemplo validado</button><span class="muted" id="bankSaveStatus"></span>',
+'<div class="notice">Este banco permanece en memoria durante la sesión. Exporta un respaldo JSON para conservarlo y vuelve a importarlo cuando lo necesites. La anonimización básica sustituye el nombre leído, pero debes revisar el contenido antes de compartirlo.</div>',
+'<div class="row"><div class="grow"><h2>Ejemplos disponibles · <span id="bankCount">0</span></h2></div><button class="secondary" id="exportEvidenceBank">Exportar banco JSON</button><label class="secondary" style="display:inline-block">Importar JSON <input type="file" id="importEvidenceBank" accept=".json,application/json" style="display:none"></label></div>',
+'<div id="evidenceBankList"></div></div></section>'
+].join("");
+document.querySelector("main").insertAdjacentHTML("beforeend", featureMarkup);
+const style = document.createElement("style");
+style.textContent = ".feature-output{margin-top:14px}.feature-card{background:#f8faff;border:1px solid #e1e8f5;border-radius:12px;padding:14px;margin:12px 0}.feature-good{border-left:4px solid #16865c}.feature-warn{border-left:4px solid #c08a25}.feature-bad{border-left:4px solid #c43d50}.feature-quote{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #e4e9f2;border-radius:8px;padding:10px;margin:8px 0;font-size:13px}.feature-tags{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.feature-stat{font-size:20px;font-weight:800}.feature-question{border:1px solid #e4e9f2;border-radius:11px;padding:12px;margin:10px 0}.exam-paper{background:#fff;color:#111;border:1px solid #e4e9f2;border-radius:10px;padding:22px}.exam-paper h2{margin-top:0}.exam-paper li{margin:6px 0}.exam-answer{font-size:13px;color:#526078}.feature-button-row{display:flex;gap:8px;flex-wrap:wrap}.feature-empty{padding:20px;text-align:center;color:#63708a;background:#f8faff;border-radius:10px}@media(max-width:700px){.feature-fields{grid-template-columns:1fr}}@media print{body *{visibility:hidden!important}#examPrintArea,#examPrintArea *{visibility:visible!important}#examPrintArea{position:absolute!important;left:0!important;top:0!important;width:100%!important;border:0!important;box-shadow:none!important}.exam-paper{padding:0!important}.exam-paper .exam-instructions{margin-bottom:20px}}";
+document.head.appendChild(style);
+nav.querySelectorAll('.tab[data-tab]').forEach(button => {
+  if (["similarity","verifiedEvidence","tutor","generator","exam","evidenceBank"].includes(button.dataset.tab)) {
+    button.addEventListener("click", () => {
+      tab(button.dataset.tab);
+      if (button.dataset.tab === "similarity") renderSimilarityAvailability();
+      if (button.dataset.tab === "verifiedEvidence") renderVerifiedEvidence();
+      if (button.dataset.tab === "tutor") renderTutorSelectors();
+      if (button.dataset.tab === "evidenceBank") renderEvidenceBank();
+    });
+  }
+});
+function bind(id,event,handler){const el=$f(id);if(el)el.addEventListener(event,handler);}
+function currentPartialResult(student){return resultForStudent(student);}
+function getFileStudentName(item){return activeFeatureStudents().find(student=>student.id===item.studentId)?.name || item.file?.name || "Alumno sin identificar";}
+function getEvidenceFiles(){
+  return files.map((item,index)=>({item,index,student:activeFeatureStudents().find(student=>student.id===item.studentId)}))
+    .filter(entry=>entry.student && currentPartialResult(entry.student));
+}
+function renderSimilarityAvailability(){
+  const assigned=files.filter(item=>item.studentId);
+  $f("similarityFileCount").textContent=assigned.length+" trabajos asignados";
+  if(!assigned.length)$f("similaritySummary").textContent="Todavía no hay trabajos asignados.";
+}
+function similarityTokens(text,studentName){
+  let value=String(text||"");
+  if(studentName)value=value.split(studentName).join(" ");
+  return norm(value).split(/\s+/).filter(token=>token.length>2&&!featureStop.has(token));
+}
+function makeShingles(tokens,size){
+  const out=new Set();
+  for(let i=0;i<=tokens.length-size;i++)out.add(tokens.slice(i,i+size).join(" "));
+  return out;
+}
+function compareDocumentPair(left,right){
+  const a=similarityTokens(left.text,left.student), b=similarityTokens(right.text,right.student);
+  const shingleSize=Math.min(a.length,b.length)<20?3:5;
+  const sa=makeShingles(a,shingleSize), sb=makeShingles(b,shingleSize);
+  let shared=[];
+  for(const phrase of sa)if(sb.has(phrase))shared.push(phrase);
+  const union=sa.size+sb.size-shared.length;
+  const jaccard=union?shared.length/union:0;
+  const containment=Math.min(sa.size,sb.size)?shared.length/Math.min(sa.size,sb.size):0;
+  const enough=Math.min(a.length,b.length)>=35 && Math.min(sa.size,sb.size)>=10;
+  const high=enough&&shared.length>=10&&(jaccard>=.28||containment>=.72);
+  const medium=enough&&shared.length>=6&&(jaccard>=.15||containment>=.5);
+  const phrases=shared.sort((x,y)=>y.length-x.length).slice(0,6);
+  return {left,right,jaccard,containment,sharedCount:shared.length,phrases,enough,level:high?"Coincidencia alta":medium?"Coincidencia para revisar":enough?"Coincidencia baja":"Texto insuficiente",high,medium};
+}
+function renderSimilarityReports(reports){
+  const target=$f("similarityResults");
+  if(!reports.length){target.innerHTML='<div class="feature-empty">No se encontraron pares comparables.</div>';return;}
+  target.innerHTML=reports.map(report=>{
+    const tone=report.high?"feature-bad":report.medium?"feature-warn":"feature-good";
+    const title=escapeF(report.left.student)+" ↔ "+escapeF(report.right.student);
+    const phrases=report.phrases.length?report.phrases.map(phrase=>'<li>'+escapeF(phrase)+'</li>').join(""):"No se detectaron secuencias compartidas suficientes.";
+    return '<div class="feature-card '+tone+'"><div class="row"><div class="grow"><b>'+title+'</b><div class="muted">'+escapeF(report.left.item.file.name)+' · '+escapeF(report.right.item.file.name)+'</div></div><span class="pill">'+escapeF(report.level)+'</span></div><div class="feature-tags"><span class="pill">Jaccard: '+Math.round(report.jaccard*100)+'%</span><span class="pill">Contención: '+Math.round(report.containment*100)+'%</span><span class="pill">'+report.sharedCount+' secuencias comunes</span></div><details><summary>Ver fragmentos coincidentes</summary><ul>'+phrases+'</ul></details><p class="muted">La similitud es una señal para revisión, no una conclusión de plagio.</p></div>';
+  }).join("");
+}
+bind("runSimilarity","click",async()=>{
+  const entries=files.map((item,index)=>({item,index,student:getFileStudentName(item)})).filter(entry=>entry.item.studentId);
+  const uniqueStudents=new Set(entries.map(entry=>entry.item.studentId));
+  if(entries.length<2||uniqueStudents.size<2)return alert("Asigna trabajos de por lo menos dos alumnos distintos.");
+  const button=$f("runSimilarity");button.disabled=true;$f("similarityResults").innerHTML='<div class="feature-empty">Extrayendo texto y comparando secuencias...</div>';
+  const ready=[];
+  try{
+    for(let i=0;i<entries.length;i++){
+      const entry=entries[i];
+      $f("similaritySummary").textContent="Leyendo "+(i+1)+"/"+entries.length+": "+entry.item.file.name;
+      const textValue=entry.item.analysisText || (await extractTextInBrowser(entry.item.file)).trim();
+      entry.item.analysisText=textValue;
+      ready.push({...entry,text:textValue});
+    }
+    const reports=[];
+    for(let i=0;i<ready.length;i++)for(let j=i+1;j<ready.length;j++){
+      if(ready[i].item.studentId===ready[j].item.studentId)continue;
+      reports.push(compareDocumentPair(ready[i],ready[j]));
+    }
+    reports.sort((a,b)=>(b.high-a.high)||(b.medium-a.medium)||b.jaccard-a.jaccard);
+    featureState.similarity=reports;
+    renderSimilarityReports(reports);
+    const flagged=reports.filter(report=>report.high||report.medium).length;
+    $f("similaritySummary").textContent=reports.length+" comparaciones completadas · "+flagged+" pares con coincidencias que merecen revisión.";
+  }catch(error){$f("similaritySummary").textContent="No se pudo completar el análisis: "+error.message;}
+  finally{button.disabled=false;}
+});
+function renderVerifiedEvidence(){
+  const cards=[];
+  let verifiedCount=0;
+  activeFeatureStudents().forEach(student=>{
+    const result=currentPartialResult(student);
+    if(!result)return;
+    const criterionCards=(result.criterionScores||[]).map(criterion=>{
+      const sources=asArray(criterion.verifiedEvidence);
+      verifiedCount+=sources.length;
+      const sourceHtml=sources.length?sources.map(source=>
+        '<div class="feature-card feature-good"><div class="feature-tags"><span class="pill">Bloque '+escapeF(source.chunk_id||"sin ID")+'</span><span class="pill">Cita verificada</span></div><b>Fragmento citado por la IA</b><div class="feature-quote">'+escapeF(source.quote)+'</div><details><summary>Ver bloque de origen</summary><div class="feature-quote">'+escapeF(source.source_excerpt||"El bloque original no se conservó en este resultado.")+'</div></details></div>'
+      ).join(""):'<div class="feature-card feature-warn"><b>Sin fragmento textual verificado</b><p class="muted">Este criterio no conserva una cita verificable. Requiere revisión docente antes de publicar la nota.</p></div>';
+      return '<div class="line"><div class="row"><div class="grow"><b>'+escapeF(criterion.name)+'</b><div class="muted">'+Number(criterion.originalEarnedPoints??criterion.points??0).toFixed(2)+'/'+Number(criterion.originalMaxPoints??criterion.maxPoints??0).toFixed(2)+' pts originales · confianza '+Math.round(Number(criterion.confidence||0)*100)+'%</div></div><span class="pill">'+(criterion.needsReview?"Revisar":"Con evidencia")+'</span></div>'+sourceHtml+'</div>';
+    }).join("");
+    cards.push('<div class="card"><div class="row"><div class="grow"><b>'+escapeF(student.name)+'</b><div class="muted">'+escapeF(result.fileName||student.workName||"")+'</div></div><b>'+(result.finalGrade10==null?"Pendiente":result.finalGrade10.toFixed(2)+"/10")+'</b></div>'+criterionCards+'</div>');
+  });
+  $f("verifiedEvidenceCount").textContent=verifiedCount+" fragmentos verificados";
+  $f("verifiedEvidenceList").innerHTML=cards.join("")||'<div class="feature-empty">Todavía no hay trabajos evaluados en el parcial seleccionado.</div>';
+}
+bind("refreshVerifiedEvidence","click",renderVerifiedEvidence);
+function renderTutorSelectors(){
+  const students=activeFeatureStudents();
+  const selected=$f("tutorStudent").value;
+  updateSelect("tutorStudent",'<option value="">Selecciona un alumno</option>'+students.map(student=>'<option value="'+escapeF(student.id)+'">'+escapeF(student.name)+'</option>').join(""));
+  if(students.some(student=>student.id===selected))$f("tutorStudent").value=selected;
+  renderTutorFocus();
+}
+function renderTutorFocus(){
+  const student=activeFeatureStudents().find(item=>item.id===$f("tutorStudent").value);
+  const result=student?currentPartialResult(student):null;
+  const options=(result?.criterionScores||[]).map(c=>'<option value="'+escapeF(c.name)+'">'+escapeF(c.name)+'</option>').join("");
+  updateSelect("tutorFocus",'<option value="">Diagnóstico general</option>'+options);
+}
+bind("tutorStudent","change",renderTutorFocus);
+bind("runTutor","click",async()=>{
+  const student=activeFeatureStudents().find(item=>item.id===$f("tutorStudent").value);
+  if(!student)return alert("Selecciona al alumno.");
+  try{ensureModel();}catch(error){return alert(error.message);}
+  const button=$f("runTutor");button.disabled=true;$f("tutorStatus").textContent="Preparando contexto del alumno...";
+  $f("tutorResponse").innerHTML="";
+  try{
+    const result=currentPartialResult(student);
+    const work=files.filter(item=>item.studentId===student.id).slice(-1)[0];
+    let workText=work?.analysisText||"";
+    if(!workText&&work){workText=(await extractTextInBrowser(work.file)).trim();work.analysisText=workText;}
+    const focus=$f("tutorFocus").value;
+    const criterion=(result?.criterionScores||[]).find(item=>item.name===focus);
+    const weak=(result?.criterionScores||[]).filter(item=>Number(item.detectedCoverage??item.coverage??0)<60).map(item=>({criterion:item.name,score:item.originalEarnedPoints,max:item.originalMaxPoints,missing:item.missingRequirements||[],comment:item.comment||""}));
+    const payload={
+      task:"Diseña una tutoría individual y formativa. Explica el concepto, conecta la explicación con lo que el estudiante sí escribió, señala un paso concreto para mejorar y propone práctica breve. No escribas toda la entrega por el alumno.",
+      student_question:$f("tutorQuestion").value.trim()||"Haz un diagnóstico general y dime cómo mejorar.",
+      selected_focus:focus||"Diagnóstico general",
+      activity:{subject:db.activity.subject,title:db.activity.title,summary:db.activity.summary,context:db.activity.context||{},rubric:(db.activity.rubric||[]).map(item=>({name:item.name,description:item.why}))},
+      evaluation:result?{final_grade:result.finalGrade10,teacher_feedback:result.studentFeedback,selected_criterion:criterion?{name:criterion.name,score:criterion.originalEarnedPoints,max:criterion.originalMaxPoints,comment:criterion.comment,missing:criterion.missingRequirements||[],verified_quotes:criterion.verifiedEvidence||[]}:null,areas_to_improve:weak}:null,
+      student_work_excerpt:workText.slice(0,6500)
+    };
+    const response=await requestLocalLLMJson(payload,1200,FEATURE_TUTOR_SYSTEM);
+    const steps=asArray(response.steps).map(step=>'<li>'+escapeF(step)+'</li>').join("");
+    const exercises=asArray(response.practice).map(step=>'<li>'+escapeF(step)+'</li>').join("");
+    $f("tutorResponse").innerHTML='<div class="feature-card feature-good"><h2>Diagnóstico</h2><p>'+escapeF(response.diagnosis||"")+'</p><h2>Explicación personalizada</h2><div class="feature-quote">'+escapeF(response.explanation||"")+'</div><h2>Cómo mejorar paso a paso</h2><ol>'+steps+'</ol><h2>Práctica recomendada</h2><ol>'+exercises+'</ol><div class="feature-card"><b>Comprueba lo aprendido</b><p>'+escapeF(response.self_check||response.next_question||"Explica con tus palabras lo que aprendiste.")+'</p></div></div>';
+    $f("tutorStatus").textContent="Tutoría generada en el dispositivo; no modifica la calificación.";
+  }catch(error){$f("tutorStatus").textContent="No se pudo generar la tutoría: "+error.message;}
+  finally{button.disabled=false;}
+});
+function renderGeneratedActivityPreview(item){
+  const rubric=asArray(item.rubric).map(c=>'<tr><td>'+escapeF(c.criterion)+'</td><td>'+escapeF(c.description)+'</td><td>'+Number(c.points||0)+'</td></tr>').join("");
+  $f("generatedActivityPreview").innerHTML='<div class="feature-card"><h2>'+escapeF(item.title)+'</h2><p><b>Objetivo:</b> '+escapeF(item.objective)+'</p><p><b>Producto:</b> '+escapeF(item.product)+'</p><h3>Instrucciones</h3><div class="feature-quote">'+escapeF(item.instructions)+'</div><h3>Rúbrica propuesta · 50 puntos</h3><div class="tablewrap"><table><thead><tr><th>Criterio</th><th>Descripción verificable</th><th>Pts.</th></tr></thead><tbody>'+rubric+'</tbody></table></div><button class="primary" id="applyGeneratedActivity">Cargar en Registrar actividad</button></div>';
+  bind("applyGeneratedActivity","click",()=>applyGeneratedActivity(item));
+}
+function applyGeneratedActivity(item){
+  const sourceTotal=asArray(item.rubric).reduce((sum,c)=>sum+Math.max(0,Number(c.points)||0),0);
+  if(!item.rubric||item.rubric.length<4||!sourceTotal)return alert("La actividad no tiene una rúbrica suficiente. Vuelve a generarla.");
+  let accumulated=0;
+  const rubric=item.rubric.map((criterion,index)=>{
+    const original=index===item.rubric.length-1?Math.round((50-accumulated)*100)/100:Math.round((Math.max(0,Number(criterion.points)||0)*50/sourceTotal)*100)/100;
+    const internal=index===item.rubric.length-1?Math.round((100-accumulated*2)*100)/100:Math.round(original*2*100)/100;
+    accumulated+=original;
+    return {id:makeId("gencrit"),name:String(criterion.criterion||"Criterio "+(index+1)),why:String(criterion.description||""),originalPoints:original,points:internal};
+  });
+  const phases=asArray(item.steps).map((step,index)=>(index+1)+". "+step).join("\n");
+  const requirements=asArray(item.requirements).map(step=>"• "+step).join("\n");
+  const materials=asArray(item.materials).map(step=>"• "+step).join("\n");
+  const summary="OBJETIVO GENERAL\n"+String(item.objective||"")+"\n\nINSTRUCCIONES\n"+String(item.instructions||"");
+  const context={
+    activityTitle:String(item.title||""),objectiveGeneral:String(item.objective||""),objectiveSpecific:String(item.learningOutcome||""),
+    instructions:String(item.instructions||""),activities:phases,expectedProduct:String(item.product||""),
+    caseAnalysis:String(item.casePrompt||""),conclusions:String(item.closingReflection||""),
+    bibliography:String(item.referenceRequirement||""),documentRequirements:requirements+"\n"+materials,
+    additionalNotes:String(item.teacherNotes||""),sourceText:String(item.sourceText||"")
+  };
+  db.activity.title=String(item.title||"Actividad generada");
+  db.activity.summary=summary;
+  db.activity.deliverables=[ "OBJETIVO GENERAL",String(item.objective||""),"INSTRUCCIONES",String(item.instructions||""),"ACTIVIDADES A DESARROLLAR",phases,"PRODUCTO / ENTREGABLE",String(item.product||""),"REQUISITOS DEL DOCUMENTO",requirements,"MATERIALES",materials ];
+  db.activity.context=context;
+  db.activity.rubric=rubric;
+  db.activity.sourceRubricTotal=50;
+  db.activity.penalties=[];
+  db.activity.subject=String($f("genSubject").value||"").trim();
+  db.activity.teacherNotes="Actividad generada con IA local. Revisar instrucciones, contenidos y rúbrica antes de aplicarla.";
+  $f("subject").value=db.activity.subject;
+  $f("activityTitle").value=db.activity.title;
+  $f("activitySummary").value=db.activity.summary;
+  $f("deliverables").value=db.activity.deliverables.join("\n");
+  $f("teacherNotes").value=db.activity.teacherNotes;
+  $f("rubricText").value=item.sourceText||"";
+  drawRubric();drawPenalties();refresh();
+  $f("saveMsg").textContent="Actividad generada cargada. Revísala y pulsa Guardar actividad y reglas.";
+  tab("activity");
+}
+bind("generateActivity","click",async()=>{
+  try{ensureModel();}catch(error){return alert(error.message);}
+  const subject=$f("genSubject").value.trim(),topic=$f("genTopic").value.trim();
+  if(!subject||!topic)return alert("Escribe la materia y el tema.");
+  const button=$f("generateActivity");button.disabled=true;$f("generatorStatus").textContent="Diseñando actividad y rúbrica...";
+  $f("generatedActivityPreview").innerHTML="";
+  try{
+    const payload={
+      subject,topic,student_level:$f("genLevel").value.trim()||"Licenciatura",
+      duration:$f("genDuration").value,preferred_product:$f("genProduct").value,
+      complexity:$f("genDifficulty").value,learning_outcome:$f("genLearning").value.trim(),
+      rubric_constraints:{minimum_criteria:4,maximum_criteria:6,total_points:50,observable_descriptors:true},
+      output_schema:{title:"",objective:"",learningOutcome:"",instructions:"",steps:[""],product:"",requirements:[""],materials:[""],casePrompt:"",closingReflection:"",referenceRequirement:"",teacherNotes:"",rubric:[{criterion:"",description:"",points:10}]}
+    };
+    const response=await requestLocalLLMJson(payload,1500,FEATURE_GENERATOR_SYSTEM);
+    let criteria=asArray(response.rubric).filter(c=>String(c.criterion||"").trim());
+    if(criteria.length<4)throw new Error("La IA no generó al menos cuatro criterios de rúbrica.");
+    criteria=criteria.slice(0,6);
+    const total=criteria.reduce((sum,c)=>sum+Math.max(0,Number(c.points)||0),0);
+    if(total<=0)throw new Error("La rúbrica no tiene valores de puntos válidos.");
+    let sum=0;
+    criteria=criteria.map((c,index)=>({...c,points:index===criteria.length-1?Math.round((50-sum)*100)/100:Math.round((Math.max(0,Number(c.points)||0)*50/total)*100)/100}));
+    response.rubric=criteria;
+    response.title=response.title||"Actividad: "+topic;
+    response.objective=response.objective||"Aplicar los conceptos principales del tema "+topic+".";
+    response.instructions=response.instructions||"Desarrolla el producto solicitado y justifica tus decisiones.";
+    response.product=response.product||$f("genProduct").value;
+    response.steps=asArray(response.steps);response.requirements=asArray(response.requirements);response.materials=asArray(response.materials);
+    response.sourceText="NOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\n"+criteria.map(c=>c.criterion+" | "+c.description+" | "+c.points).join("\n");
+    featureState.generated=response;renderGeneratedActivityPreview(response);
+    $f("generatorStatus").textContent="Actividad lista. La rúbrica suma 50 puntos.";
+  }catch(error){$f("generatorStatus").textContent="No se pudo generar: "+error.message;}
+  finally{button.disabled=false;}
+});
+function shuffleFeature(array){
+  const out=array.slice();
+  for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
+  return out;
+}
+function normalizeExamType(value){
+  const v=norm(value);
+  if(v.includes("verdadero")||v.includes("true"))return "truefalse";
+  if(v.includes("opcion")||v.includes("multiple")||v.includes("choice"))return "multiple";
+  return "multiple";
+}
+function cleanExamQuestions(raw,requestedType){
+  return asArray(raw).map(question=>{
+    const type=requestedType==="mixed"?normalizeExamType(question.type):requestedType;
+    const options=type==="truefalse"?["Verdadero","Falso"]:asArray(question.options).map(option=>String(option)).filter(Boolean).slice(0,4);
+    if(type==="multiple"&&options.length<3)return null;
+    let answer=String(question.correct_answer??question.answer??"").trim();
+    if(/^[A-D]$/i.test(answer)&&type==="multiple")answer=options[answer.toUpperCase().charCodeAt(0)-65]||"";
+    if(type==="truefalse"){
+      const a=norm(answer);
+      answer=(a==="v"||a==="verdadero"||a==="true"||a==="1")?"Verdadero":(a==="f"||a==="falso"||a==="false"||a==="0")?"Falso":answer;
+    }
+    const matched=options.find(option=>norm(option)===norm(answer));
+    if(!matched)return null;
+    return {id:makeId("examq"),type,question:String(question.question||question.prompt||"").trim(),options,correctAnswer:matched,explanation:String(question.explanation||""),points:Math.max(.5,Math.min(5,Number(question.points)||1))};
+  }).filter(question=>question&&question.question.length>8);
+}
+function makeExamVariant(questions,letter){
+  return {letter,questions:shuffleFeature(questions).map(question=>({...question,options:shuffleFeature(question.options)}))};
+}
+function renderExam(){
+  if(!featureState.exam)return;
+  const variant=featureState.exam.variants[featureState.examVariant];
+  if(!variant)return;
+  $f("examWorkArea").hidden=false;
+  $f("examVariantSelect").value=featureState.examVariant;
+  $f("examTitle").textContent=featureState.exam.title+" · Versión "+variant.letter;
+  $f("examMeta").textContent=featureState.exam.subject+" · "+featureState.exam.topic+" · "+featureState.exam.duration+" · "+variant.questions.length+" reactivos";
+  const questionHtml=variant.questions.map((question,index)=>{
+    const opts=question.options.map((option,oi)=>'<li>'+String.fromCharCode(65+oi)+') '+escapeF(option)+'</li>').join("");
+    return '<div class="exam-question"><b>'+ (index+1)+'. '+escapeF(question.question)+'</b><ol type="A">'+opts+'</ol></div>';
+  }).join("");
+  $f("examPrintArea").innerHTML='<h2>'+escapeF(featureState.exam.title)+' · Versión '+variant.letter+'</h2><div class="exam-instructions">Nombre: ____________________________________ &nbsp; Fecha: _______________<br>Materia: '+escapeF(featureState.exam.subject)+' &nbsp; Tiempo: '+escapeF(featureState.exam.duration)+'<hr></div>'+questionHtml;
+  $f("examAnswerKey").innerHTML='<div class="feature-card">'+variant.questions.map((question,index)=>'<div class="line"><b>'+(index+1)+'. '+escapeF(question.correctAnswer)+'</b><div class="exam-answer">'+escapeF(question.explanation)+'</div></div>').join("")+'</div>';
+  $f("examAttemptQuestions").innerHTML=variant.questions.map((question,index)=>
+    '<div class="feature-question"><b>'+(index+1)+'. '+escapeF(question.question)+'</b><div class="muted">'+question.points+' punto(s)</div>'+question.options.map((option,oi)=>'<label style="display:flex;align-items:flex-start;gap:8px;padding:5px 0;font-weight:500"><input type="radio" name="exam_'+escapeF(question.id)+'" value="'+escapeF(option)+'"> '+String.fromCharCode(65+oi)+') '+escapeF(option)+'</label>').join("")+'</div>'
+  ).join("");
+  $f("examAttemptResult").innerHTML="";
+}
+bind("generateExam","click",async()=>{
+  try{ensureModel();}catch(error){return alert(error.message);}
+  const subject=$f("examSubject").value.trim(),topic=$f("examTopic").value.trim();
+  if(!subject||!topic)return alert("Escribe la materia y los temas del examen.");
+  const button=$f("generateExam");button.disabled=true;$f("examStatus").textContent="Generando reactivos y verificando claves...";
+  try{
+    const requestedType=$f("examType").value;
+    const count=Number($f("examCount").value)||8;
+    const payload={
+      subject,topics:topic,difficulty:$f("examDifficulty").value,question_count:count,
+      question_type:requestedType==="multiple"?"Solo opción múltiple":requestedType==="truefalse"?"Solo verdadero/falso":"Mezcla equilibrada de opción múltiple y verdadero/falso",
+      rules:["Incluye cobertura de todos los temas proporcionados.","Cada pregunta debe tener una única respuesta correcta.","Los distractores deben ser plausibles, no absurdos.","No incluyas preguntas de opinión.","No incluyas respuestas abiertas en esta versión del examen.","Usa lenguaje adecuado para licenciatura."],
+      output_schema:{title:"",questions:[{type:"multiple_choice o true_false",question:"",options:["","","",""],correct_answer:"",explanation:"",points:1}]}
+    };
+    const response=await requestLocalLLMJson(payload,2400,FEATURE_EXAM_SYSTEM);
+    const questions=cleanExamQuestions(response.questions,requestedType);
+    if(questions.length<Math.max(3,Math.ceil(count*.65)))throw new Error("Solo se pudieron validar "+questions.length+" preguntas con respuesta correcta inequívoca. Vuelve a intentar o reduce el número.");
+    const variants={A:makeExamVariant(questions,"A"),B:makeExamVariant(questions,"B")};
+    featureState.exam={title:String(response.title||"Examen: "+topic),subject,topic,duration:$f("examDuration").value,questions,variants};
+    featureState.examVariant="A";
+    renderExam();
+    $f("examStatus").textContent=questions.length+" reactivos listos. Se crearon las versiones A y B.";
+  }catch(error){$f("examStatus").textContent="No se pudo crear el examen: "+error.message;}
+  finally{button.disabled=false;}
+});
+bind("examVariantSelect","change",event=>{featureState.examVariant=event.target.value;renderExam();});
+bind("printExam","click",()=>{if(!featureState.exam)return;window.print();});
+bind("gradeExamAttempt","click",()=>{
+  if(!featureState.exam)return;
+  const student=$f("examStudentName").value.trim();
+  if(!student)return alert("Escribe el nombre del estudiante.");
+  const variant=featureState.exam.variants[featureState.examVariant];
+  let earned=0,total=0,answered=0;
+  const review=[];
+  variant.questions.forEach((question,index)=>{
+    total+=question.points;
+    const selected=document.querySelector('input[name="exam_'+CSS.escape(question.id)+'"]:checked');
+    if(!selected){review.push({question:index+1,status:"Sin responder"});return;}
+    answered++;
+    const correct=norm(selected.value)===norm(question.correctAnswer);
+    if(correct)earned+=question.points;
+    review.push({question:index+1,status:correct?"Correcta":"Incorrecta",points:correct?question.points:0});
+  });
+  const percent=total?Math.round(earned/total*1000)/10:0;
+  const record={student,variant:featureState.examVariant,earned,total,percent,answered,questions:variant.questions.length,date:new Date().toISOString()};
+  featureState.attempts.push(record);
+  $f("examAttemptResult").innerHTML='<div class="feature-card '+(percent>=70?"feature-good":"feature-warn")+'"><div class="feature-stat">'+earned.toFixed(1)+' / '+total.toFixed(1)+' puntos · '+percent.toFixed(1)+'%</div><p>'+answered+' de '+variant.questions.length+' reactivos respondidos.</p><div class="muted">'+review.map(item=>"Pregunta "+item.question+": "+item.status).join(" · ")+'</div><p class="muted">La clave fue calificada automáticamente en este navegador. Revisa cualquier pregunta que el estudiante impugne.</p></div>';
+});
+bind("exportExamAttempts","click",()=>{
+  if(!featureState.attempts.length)return alert("Todavía no hay intentos calificados.");
+  csv("resultados_examen.csv",[["Alumno","Versión","Puntos obtenidos","Puntos posibles","Porcentaje","Respondidas","Total reactivos","Fecha"],...featureState.attempts.map(item=>[item.student,item.variant,item.earned,item.total,item.percent,item.answered,item.questions,item.date])]);
+});
+bind("exportExamKey","click",()=>{
+  if(!featureState.exam)return alert("Primero crea un examen.");
+  const variant=featureState.exam.variants[featureState.examVariant];
+  csv("clave_examen_"+variant.letter+".csv",[["Reactivo","Pregunta","Respuesta correcta","Explicación","Puntos"],...variant.questions.map((item,index)=>[index+1,item.question,item.correctAnswer,item.explanation,item.points])]);
+});
+function renderEvidenceBank(){
+  updateSelect("bankSourceFile",'<option value="">Selecciona una entrega revisada</option>'+getEvidenceFiles().map(entry=>'<option value="'+entry.index+'">'+escapeF(entry.student.name)+' · '+escapeF(entry.item.file.name)+'</option>').join(""));
+  $f("bankCount").textContent=evidenceBank.length;
+  const list=$f("evidenceBankList");
+  if(!evidenceBank.length){list.innerHTML='<div class="feature-empty">El banco todavía está vacío. Guarda un trabajo evaluado y validado por ti.</div>';return;}
+  list.innerHTML=evidenceBank.map((sample,index)=>{
+    const criteria=asArray(sample.criteria).map(item=>'<li>'+escapeF(item.name)+': '+Number(item.points||0).toFixed(1)+'/'+Number(item.maxPoints||0).toFixed(1)+' pts</li>').join("");
+    return '<div class="feature-card"><div class="row"><div class="grow"><b>'+escapeF(sample.title)+'</b><div class="muted">'+escapeF(sample.subject)+' · '+escapeF(sample.level)+' · '+new Date(sample.savedAt).toLocaleDateString("es-MX")+'</div></div><button class="danger" data-bank-delete="'+index+'">Eliminar</button></div><p>'+escapeF(sample.teacherNote||"Sin nota del docente.")+'</p><details><summary>Ver criterios y contenido del ejemplo</summary><ul>'+criteria+'</ul><div class="feature-quote">'+escapeF(sample.text||"")+'</div></details></div>';
+  }).join("");
+  list.querySelectorAll("[data-bank-delete]").forEach(button=>button.addEventListener("click",()=>{
+    const index=Number(button.dataset.bankDelete);
+    if(confirm("¿Eliminar este ejemplo del banco?")){evidenceBank.splice(index,1);renderEvidenceBank();}
+  }));
+}
+bind("saveEvidenceSample","click",async()=>{
+  const selected=$f("bankSourceFile").value;
+  if(selected==="")return alert("Selecciona un trabajo evaluado.");
+  const entry=getEvidenceFiles().find(item=>String(item.index)===String(selected));
+  if(!entry)return alert("La entrega seleccionada ya no está disponible.");
+  const student=entry.student,result=currentPartialResult(entry.student);
+  const button=$f("saveEvidenceSample");button.disabled=true;$f("bankSaveStatus").textContent="Preparando el ejemplo...";
+  try{
+    let textValue=entry.item.analysisText||(await extractTextInBrowser(entry.item.file)).trim();
+    entry.item.analysisText=textValue;
+    if($f("bankAnonymize").checked&&student.name)textValue=textValue.split(student.name).join("[ALUMNO]");
+    const record={
+      id:makeId("evidence"),title:db.activity.title||"Trabajo de referencia",subject:db.activity.subject||"",
+      level:$f("bankLevel").value,teacherNote:$f("bankTeacherNote").value.trim(),
+      rubric:db.activity.rubric.map(item=>({name:item.name,maxPoints:Number(item.originalPoints??item.points)||0})),
+      criteria:(result.criterionScores||[]).map(item=>({
+        name:item.name,points:Number(item.originalEarnedPoints??item.points)||0,
+        maxPoints:Number(item.originalMaxPoints??item.maxPoints)||0,
+        sourceExcerpt:item.verifiedEvidence?.[0]?.source_excerpt||item.evidenceExcerpt||"",
+        evidence:item.evidence||""
+      })),
+      text:String(textValue).slice(0,50000),truncated:String(textValue).length>50000,
+      savedAt:new Date().toISOString(),anonymized:!!$f("bankAnonymize").checked
+    };
+    evidenceBank.push(record);
+    $f("bankTeacherNote").value="";
+    $f("bankSaveStatus").textContent="Ejemplo guardado en memoria. El nivel fue asignado por ti.";
+    renderEvidenceBank();
+  }catch(error){$f("bankSaveStatus").textContent="No se pudo guardar: "+error.message;}
+  finally{button.disabled=false;}
+});
+bind("exportEvidenceBank","click",()=>{
+  if(!evidenceBank.length)return alert("El banco está vacío.");
+  downloadText("aula_banco_evidencias.json",JSON.stringify({format:"AULA-EVIDENCE-BANK-V1",exportedAt:new Date().toISOString(),items:evidenceBank},null,2),"application/json");
+});
+bind("importEvidenceBank","change",async event=>{
+  const file=event.target.files?.[0];event.target.value="";
+  if(!file)return;
+  if(file.size>20*1024*1024)return alert("El respaldo supera 20 MB.");
+  try{
+    const parsed=JSON.parse(await file.text());
+    const imported=Array.isArray(parsed)?parsed:parsed.items;
+    if(!Array.isArray(imported))throw new Error("El archivo no contiene un banco compatible.");
+    const clean=imported.filter(item=>item&&typeof item.text==="string"&&Array.isArray(item.criteria)).slice(0,500);
+    if(!clean.length)throw new Error("No hay ejemplos válidos en el archivo.");
+    const existing=new Set(evidenceBank.map(item=>item.id));
+    clean.forEach(item=>{if(!existing.has(item.id))evidenceBank.push(item);});
+    renderEvidenceBank();
+    alert("Se importaron "+clean.length+" ejemplos válidos. Revisa los datos antes de usarlos para calibración.");
+  }catch(error){alert("No se pudo importar el banco: "+error.message);}
+});
+renderSimilarityAvailability();
+renderVerifiedEvidence();
+renderTutorSelectors();
+renderEvidenceBank();
+})();
