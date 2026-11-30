@@ -38,7 +38,7 @@ const ensureModel = () => {
   if (!localModelReady()) throw new Error("Primero prepara Qwen3.5 en el Panel docente. Estas herramientas usan la misma IA local.");
 };
 const FEATURE_TUTOR_SYSTEM = "Eres un tutor académico universitario en español. Acompaña al estudiante con paciencia, claridad y exigencia. Usa la consigna, rúbrica, retroalimentación y fragmentos del trabajo proporcionados. No inventes contenido que no esté en el contexto. No redactes el trabajo completo para que lo entregue como propio; guía con explicaciones, pasos, preguntas y ejercicios. Distingue hechos de sugerencias. Devuelve únicamente JSON válido.";
-const FEATURE_GENERATOR_SYSTEM = "Eres diseñador instruccional universitario. Diseña una actividad clara, viable y evaluable en español, alineada con el tema, nivel y duración indicados. La rúbrica debe contener entre 4 y 6 criterios y sumar exactamente 50 puntos. Cada criterio debe tener una descripción observable y verificable. Evita instrucciones ambiguas y no inventes normas institucionales. Devuelve únicamente JSON válido.";
+const FEATURE_GENERATOR_SYSTEM = "Eres diseñador instruccional universitario del Instituto Universitario del Norte. Genera una actividad con estructura NEMAX: nombre de actividad, objetivo general, objetivo específico, habilidades a desarrollar, instrucciones y tabla de evaluación con columnas número, concepto, criterios, valor y obtiene. La rúbrica tendrá de 4 a 6 criterios y sus valores sumarán exactamente 50 puntos. Cada criterio debe ser observable y verificable, estar redactado en lenguaje claro y describir qué evidencia demostrará el estudiante. No inventes datos de docente, carrera, cuatrimestre, sección, turno, fecha ni lugar; usa los datos que proporcione el docente y deja vacío lo que falte. Devuelve únicamente JSON válido.";
 const FEATURE_EXAM_SYSTEM = "Eres un especialista en evaluación universitaria. Genera preguntas claras en español, con una sola respuesta correcta y distractores plausibles. Evita ambigüedades, preguntas capciosas y respuestas que dependan de información no incluida en el temario. En opción múltiple entrega cuatro opciones distintas y correct_answer debe coincidir literalmente con una. En verdadero/falso usa Verdadero o Falso. Devuelve únicamente JSON válido.";
 const nav = document.querySelector(".tabs");
 nav.insertAdjacentHTML("beforeend",
@@ -69,10 +69,16 @@ const featureMarkup = [
 '<div id="tutorResponse"></div></div></section>',
 '<section id="generator" class="panel"><div class="card">',
 '<h1>Generador inteligente de actividades</h1><p class="sub">Diseña una actividad completa a partir de la materia y el tema. La IA propone instrucciones, entregables y una rúbrica de 50 puntos lista para revisar.</p>',
-'<div class="fields"><div class="field"><label for="genSubject">Materia</label><input id="genSubject" placeholder="Ej. Desarrollo Organizacional"></div><div class="field"><label for="genTopic">Tema o unidad</label><input id="genTopic" placeholder="Ej. Modelos de intervención en D.O."></div>',
+'<div class="fields"><div class="field"><label for="genSubject">Asignatura</label><input id="genSubject" placeholder="Ej. Desarrollo Organizacional"></div><div class="field"><label for="genTopic">Tema o unidad</label><input id="genTopic" placeholder="Ej. Modelos de intervención en D.O."></div>',
+'<div class="field"><label for="genTeacher">Docente</label><input id="genTeacher" placeholder="Nombre del docente"></div><div class="field"><label for="genAcademy">Academia</label><input id="genAcademy" value="INGENIERÍA"></div>',
+'<div class="field"><label for="genCareer">Carrera</label><input id="genCareer" placeholder="Ej. Ingeniería en Sistemas"></div><div class="field"><label for="genTerm">Cuatrimestre</label><input id="genTerm" placeholder="Ej. 4.º"></div>',
+'<div class="field"><label for="genSection">Sección</label><input id="genSection" placeholder="Ej. A"></div><div class="field"><label for="genShift">Turno</label><input id="genShift" placeholder="Ej. Sabatino"></div>',
+'<div class="field"><label for="genDueDate">Fecha de entrega</label><input id="genDueDate" type="date"></div><div class="field"><label for="genDeliveryPlace">Lugar de entrega</label><input id="genDeliveryPlace" placeholder="Ej. Plataforma / aula"></div>',
 '<div class="field"><label for="genLevel">Nivel / semestre</label><input id="genLevel" placeholder="Ej. Licenciatura, 4.º semestre"></div><div class="field"><label for="genDuration">Duración estimada</label><select id="genDuration"><option>60 minutos</option><option selected>90 minutos</option><option>2 horas</option><option>Una semana</option><option>Dos semanas</option></select></div>',
 '<div class="field"><label for="genProduct">Producto esperado</label><select id="genProduct"><option>Investigación técnica</option><option>Estudio de caso</option><option>Presentación y exposición</option><option>Mapa conceptual o comparativo</option><option>Proyecto aplicado</option><option>Reporte escrito</option></select></div><div class="field"><label for="genDifficulty">Complejidad</label><select id="genDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div>',
-'<div class="field wide"><label for="genLearning">Aprendizaje esperado o propósito (opcional)</label><textarea id="genLearning" rows="3" placeholder="Qué debe saber o demostrar el estudiante al terminar."></textarea></div></div>',
+'<div class="field wide"><label for="genLearning">Objetivo general / aprendizaje esperado</label><textarea id="genLearning" rows="2" placeholder="Qué debe alcanzar la actividad."></textarea></div>',
+'<div class="field wide"><label for="genSpecificObjective">Objetivo específico</label><textarea id="genSpecificObjective" rows="2" placeholder="Desempeño concreto que debe demostrar el alumno."></textarea></div>',
+'<div class="field wide"><label for="genSkills">Habilidades a desarrollar</label><textarea id="genSkills" rows="2" placeholder="Ej. Análisis, investigación, resolución de problemas..."></textarea></div></div>',
 '<button class="primary" id="generateActivity">Generar actividad con IA local</button><span class="muted" id="generatorStatus"></span><div id="generatedActivityPreview"></div>',
 '<div class="notice">La rúbrica generada suma 50 puntos originales y se normaliza internamente para la ponderación institucional. Revisa los criterios y ajusta la actividad antes de guardarla.</div>',
 '</div></section>',
@@ -100,7 +106,7 @@ const featureMarkup = [
 ].join("");
 document.querySelector("main").insertAdjacentHTML("beforeend", featureMarkup);
 const style = document.createElement("style");
-style.textContent = ".feature-output{margin-top:14px}.feature-card{background:#f8faff;border:1px solid #e1e8f5;border-radius:12px;padding:14px;margin:12px 0}.feature-good{border-left:4px solid #16865c}.feature-warn{border-left:4px solid #c08a25}.feature-bad{border-left:4px solid #c43d50}.feature-quote{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #e4e9f2;border-radius:8px;padding:10px;margin:8px 0;font-size:13px}.feature-tags{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.feature-stat{font-size:20px;font-weight:800}.feature-question{border:1px solid #e4e9f2;border-radius:11px;padding:12px;margin:10px 0}.exam-paper{background:#fff;color:#111;border:1px solid #e4e9f2;border-radius:10px;padding:22px}.exam-paper h2{margin-top:0}.exam-paper li{margin:6px 0}.exam-answer{font-size:13px;color:#526078}.feature-button-row{display:flex;gap:8px;flex-wrap:wrap}.feature-empty{padding:20px;text-align:center;color:#63708a;background:#f8faff;border-radius:10px}@media(max-width:700px){.feature-fields{grid-template-columns:1fr}}@media print{body *{visibility:hidden!important}#examPrintArea,#examPrintArea *{visibility:visible!important}#examPrintArea{position:absolute!important;left:0!important;top:0!important;width:100%!important;border:0!important;box-shadow:none!important}.exam-paper{padding:0!important}.exam-paper .exam-instructions{margin-bottom:20px}}";
+style.textContent = "\n.nemax-document{background:#fff;color:#171717;border:1px solid #cbd2dc;border-radius:10px;margin:16px 0;padding:18px;font-family:Arial,sans-serif}\n.nemax-page{max-width:920px;margin:0 auto 20px;padding:8px}\n.nemax-page-two{border-top:1px dashed #aab2c0;padding-top:24px}\n.nemax-document table{width:100%;border-collapse:collapse;min-width:0;margin:0 0 14px;table-layout:fixed}\n.nemax-document th,.nemax-document td{border:1px solid #515151;padding:8px 7px;text-align:left;vertical-align:middle;font-size:12px;color:#111;text-transform:none}\n.nemax-document th{background:#e2e2e2;font-weight:800;text-align:center}\n.nemax-document .nemax-title{background:#d5d5d5;font-size:16px;text-align:center;letter-spacing:.03em}\n.nemax-document .nemax-subtitle{font-size:13px;text-align:center;background:#ededed}\n.nemax-header th:nth-child(1){width:22%}.nemax-header td:nth-child(2){width:43%}.nemax-header th:nth-child(3){width:17%}.nemax-header td:nth-child(4){width:18%}\n.nemax-header tr:nth-child(n+3) td{min-height:32px}\n.nemax-instructions th{width:26%;height:68px}.nemax-instructions td{height:68px;white-space:pre-wrap}\n.nemax-rubric th{text-align:center}\n.nemax-rubric th:nth-child(1){width:7%}.nemax-rubric th:nth-child(2){width:22%}.nemax-rubric th:nth-child(3){width:47%}.nemax-rubric th:nth-child(4),.nemax-rubric th:nth-child(5){width:12%}\n.nemax-rubric tbody td{height:74px;vertical-align:top}\n.nemax-rubric .nemax-no,.nemax-rubric .nemax-points,.nemax-rubric .nemax-obtained{text-align:center;vertical-align:middle}\n.nemax-observations th{text-align:left}.nemax-signature{text-align:center;margin:30px 0 10px;font-size:12px;font-weight:700}\n.nemax-weight{max-width:620px;margin:14px 0 28px!important}.nemax-weight th{width:70%;text-align:left}.nemax-weight td{text-align:center;font-weight:800}\n.nemax-note{margin:24px 0;padding:14px;border:1px solid #555;font-size:13px}\n@media print{\n @page{size:letter;margin:12mm}\n body *{visibility:hidden!important}\n #generatedNEMAX,#generatedNEMAX *{visibility:visible!important}\n #generatedNEMAX{position:absolute!important;left:0!important;top:0!important;width:100%!important;border:0!important;margin:0!important;padding:0!important}\n #generatedNEMAX .nemax-page{break-after:page;page-break-after:always;margin:0!important;padding:0!important;max-width:none!important}\n #generatedNEMAX .nemax-page:last-child{break-after:auto;page-break-after:auto}\n #generatedNEMAX table{break-inside:auto}\n #generatedNEMAX tr{break-inside:avoid;page-break-inside:avoid}\n}\n" + ".feature-output{margin-top:14px}.feature-card{background:#f8faff;border:1px solid #e1e8f5;border-radius:12px;padding:14px;margin:12px 0}.feature-good{border-left:4px solid #16865c}.feature-warn{border-left:4px solid #c08a25}.feature-bad{border-left:4px solid #c43d50}.feature-quote{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #e4e9f2;border-radius:8px;padding:10px;margin:8px 0;font-size:13px}.feature-tags{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.feature-stat{font-size:20px;font-weight:800}.feature-question{border:1px solid #e4e9f2;border-radius:11px;padding:12px;margin:10px 0}.exam-paper{background:#fff;color:#111;border:1px solid #e4e9f2;border-radius:10px;padding:22px}.exam-paper h2{margin-top:0}.exam-paper li{margin:6px 0}.exam-answer{font-size:13px;color:#526078}.feature-button-row{display:flex;gap:8px;flex-wrap:wrap}.feature-empty{padding:20px;text-align:center;color:#63708a;background:#f8faff;border-radius:10px}@media(max-width:700px){.feature-fields{grid-template-columns:1fr}}@media print{body *{visibility:hidden!important}#examPrintArea,#examPrintArea *{visibility:visible!important}#examPrintArea{position:absolute!important;left:0!important;top:0!important;width:100%!important;border:0!important;box-shadow:none!important}.exam-paper{padding:0!important}.exam-paper .exam-instructions{margin-bottom:20px}}";
 document.head.appendChild(style);
 nav.querySelectorAll('.tab[data-tab]').forEach(button => {
   if (["similarity","verifiedEvidence","tutor","generator","exam","evidenceBank"].includes(button.dataset.tab)) {
@@ -252,9 +258,46 @@ bind("runTutor","click",async()=>{
   finally{button.disabled=false;}
 });
 function renderGeneratedActivityPreview(item){
-  const rubric=asArray(item.rubric).map(c=>'<tr><td>'+escapeF(c.criterion)+'</td><td>'+escapeF(c.description)+'</td><td>'+Number(c.points||0)+'</td></tr>').join("");
-  $f("generatedActivityPreview").innerHTML='<div class="feature-card"><h2>'+escapeF(item.title)+'</h2><p><b>Objetivo:</b> '+escapeF(item.objective)+'</p><p><b>Producto:</b> '+escapeF(item.product)+'</p><h3>Instrucciones</h3><div class="feature-quote">'+escapeF(item.instructions)+'</div><h3>Rúbrica propuesta · 50 puntos</h3><div class="tablewrap"><table><thead><tr><th>Criterio</th><th>Descripción verificable</th><th>Pts.</th></tr></thead><tbody>'+rubric+'</tbody></table></div><button class="primary" id="applyGeneratedActivity">Cargar en Registrar actividad</button></div>';
+  const meta={
+    teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",
+    career:$f("genCareer").value.trim(),term:$f("genTerm").value.trim(),
+    section:$f("genSection").value.trim(),shift:$f("genShift").value.trim(),
+    dueDate:$f("genDueDate").value,deliveryPlace:$f("genDeliveryPlace").value.trim()
+  };
+  const date=meta.dueDate?new Date(meta.dueDate+"T12:00:00").toLocaleDateString("es-MX"):"";
+  const rows=asArray(item.rubric).map((criterion,index)=>
+    '<tr><td class="nemax-no">'+(index+1)+'</td><td><b>'+escapeF(criterion.criterion)+'</b></td><td>'+escapeF(criterion.description)+'</td><td class="nemax-points">'+Number(criterion.points||0).toFixed(2)+'</td><td class="nemax-obtained">&nbsp;</td></tr>'
+  ).join("");
+  const instructions=String(item.instructions||"")+(asArray(item.steps).length?"\n\n"+item.steps.map((step,index)=>(index+1)+". "+step).join("\n"):"");
+  const html=
+   '<div class="feature-button-row"><button class="primary" id="printNEMAXActivity">Imprimir / guardar como PDF · formato NEMAX</button><button class="secondary" id="applyGeneratedActivity">Cargar actividad al evaluador</button></div>'+
+   '<div id="generatedNEMAX" class="nemax-document">'+
+    '<section class="nemax-page">'+
+     '<table class="nemax-header"><tr><th colspan="4" class="nemax-title">INSTITUTO UNIVERSITARIO DEL NORTE</th></tr><tr><th colspan="4" class="nemax-subtitle">RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX</th></tr>'+
+      '<tr><th>DOCENTE</th><td>'+escapeF(meta.teacher)+'</td><th>Academia</th><td>'+escapeF(meta.academy)+'</td></tr>'+
+      '<tr><th>ASIGNATURA</th><td>'+escapeF($f("genSubject").value)+'</td><th>Carrera</th><td>'+escapeF(meta.career)+'</td></tr>'+
+      '<tr><th>NOMBRE DEL ALUMNO</th><td></td><th>Cuatrimestre</th><td>'+escapeF(meta.term)+'</td></tr>'+
+      '<tr><th>NOMBRE DE ACTIVIDAD</th><td>'+escapeF(item.title)+'</td><th>Sección</th><td>'+escapeF(meta.section)+'</td></tr>'+
+      '<tr><th>OBJETIVO GENERAL</th><td>'+escapeF(item.objective)+'</td><th>Turno</th><td>'+escapeF(meta.shift)+'</td></tr>'+
+      '<tr><th>OBJETIVO ESPECÍFICO</th><td>'+escapeF(item.objectiveSpecific||$f("genSpecificObjective").value)+'</td><th>Actividad</th><td>'+escapeF(item.product||$f("genProduct").value)+'</td></tr>'+
+      '<tr><th>HABILIDADES A DESARROLLAR</th><td>'+escapeF(item.skills||$f("genSkills").value)+'</td><th>Valor</th><td><b>50 pts.</b></td></tr>'+
+      '<tr><th>FECHA DE ENTREGA</th><td colspan="3">'+escapeF(date)+'</td></tr>'+
+      '<tr><th>LUGAR DE ENTREGA</th><td colspan="3">'+escapeF(meta.deliveryPlace)+'</td></tr>'+
+     '</table>'+
+     '<table class="nemax-instructions"><tr><th>INSTRUCCIONES</th><td>'+escapeF(instructions)+'</td></tr></table>'+
+     '<table class="nemax-rubric"><thead><tr><th rowspan="2">NO.</th><th rowspan="2">CONCEPTO</th><th rowspan="2">CRITERIOS</th><th colspan="2">PUNTUACIÓN</th></tr><tr><th>Valor</th><th>Obtiene</th></tr></thead><tbody>'+rows+
+      '<tr class="nemax-observations"><th colspan="3">Observaciones indicadas por el asesor</th><td><b>50 pts.</b></td><td></td></tr></tbody></table>'+
+     '<div class="nemax-signature">NOMBRE Y FIRMA DEL DOCENTE: ________________________________________________</div>'+
+    '</section>'+
+    '<section class="nemax-page nemax-page-two"><h2>ENCUADRE DE EVALUACIÓN</h2>'+
+     '<table class="nemax-weight"><tbody><tr><th>RÚBRICA</th><td>50%</td></tr><tr><th>ASISTENCIAS</th><td>20%</td></tr><tr><th>ACTIVIDADES DE CLASE</th><td>30%</td></tr></tbody></table>'+
+     '<p class="nemax-note"><b>NOTA:</b> SI SE ENCUENTRA PLAGIO EN SU TRABAJO AUTOMÁTICAMENTE LA EVIDENCIA ES REPROBATORIA.</p>'+
+     '<p class="nemax-note"><b>NOTA:</b> SI NO CUMPLE CON ALGÚN CRITERIO DE EVALUACIÓN NO CONTARÁ CON LOS PUNTOS DE ESE CRITERIO.</p>'+
+     '<div class="nemax-signature">NOMBRE Y FIRMA DEL DOCENTE: ________________________________________________</div>'+
+    '</section></div>';
+  $f("generatedActivityPreview").innerHTML=html;
   bind("applyGeneratedActivity","click",()=>applyGeneratedActivity(item));
+  bind("printNEMAXActivity","click",()=>window.print());
 }
 function applyGeneratedActivity(item){
   const sourceTotal=asArray(item.rubric).reduce((sum,c)=>sum+Math.max(0,Number(c.points)||0),0);
@@ -271,11 +314,17 @@ function applyGeneratedActivity(item){
   const materials=asArray(item.materials).map(step=>"• "+step).join("\n");
   const summary="OBJETIVO GENERAL\n"+String(item.objective||"")+"\n\nINSTRUCCIONES\n"+String(item.instructions||"");
   const context={
-    activityTitle:String(item.title||""),objectiveGeneral:String(item.objective||""),objectiveSpecific:String(item.learningOutcome||""),
+    activityTitle:String(item.title||""),objectiveGeneral:String(item.objective||""),objectiveSpecific:String(item.objectiveSpecific||item.learningOutcome||""),
     instructions:String(item.instructions||""),activities:phases,expectedProduct:String(item.product||""),
     caseAnalysis:String(item.casePrompt||""),conclusions:String(item.closingReflection||""),
     bibliography:String(item.referenceRequirement||""),documentRequirements:requirements+"\n"+materials,
     additionalNotes:String(item.teacherNotes||""),sourceText:String(item.sourceText||"")
+  };
+  db.activity.nemaxMetadata={
+    teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",
+    career:$f("genCareer").value.trim(),term:$f("genTerm").value.trim(),
+    section:$f("genSection").value.trim(),shift:$f("genShift").value.trim(),
+    dueDate:$f("genDueDate").value,deliveryPlace:$f("genDeliveryPlace").value.trim()
   };
   db.activity.title=String(item.title||"Actividad generada");
   db.activity.summary=summary;
@@ -305,10 +354,12 @@ bind("generateActivity","click",async()=>{
   try{
     const payload={
       subject,topic,student_level:$f("genLevel").value.trim()||"Licenciatura",
+      institution:"Instituto Universitario del Norte",template:"RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX",
+      metadata:{teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",career:$f("genCareer").value.trim(),term:$f("genTerm").value.trim(),section:$f("genSection").value.trim(),shift:$f("genShift").value.trim(),due_date:$f("genDueDate").value,delivery_place:$f("genDeliveryPlace").value.trim()},
       duration:$f("genDuration").value,preferred_product:$f("genProduct").value,
-      complexity:$f("genDifficulty").value,learning_outcome:$f("genLearning").value.trim(),
-      rubric_constraints:{minimum_criteria:4,maximum_criteria:6,total_points:50,observable_descriptors:true},
-      output_schema:{title:"",objective:"",learningOutcome:"",instructions:"",steps:[""],product:"",requirements:[""],materials:[""],casePrompt:"",closingReflection:"",referenceRequirement:"",teacherNotes:"",rubric:[{criterion:"",description:"",points:10}]}
+      complexity:$f("genDifficulty").value,learning_outcome:$f("genLearning").value.trim(),objective_specific:$f("genSpecificObjective").value.trim(),skills:$f("genSkills").value.trim(),
+      rubric_constraints:{minimum_criteria:4,maximum_criteria:6,total_points:50,columns:["No.","Concepto","Criterios","Valor","Obtiene"],observable_descriptors:true},
+      output_schema:{title:"",objective:"",objectiveSpecific:"",skills:"",learningOutcome:"",instructions:"",steps:[""],product:"",requirements:[""],materials:[""],casePrompt:"",closingReflection:"",referenceRequirement:"",teacherNotes:"",rubric:[{criterion:"",description:"",points:10}]}
     };
     const response=await requestLocalLLMJson(payload,1500,FEATURE_GENERATOR_SYSTEM);
     let criteria=asArray(response.rubric).filter(c=>String(c.criterion||"").trim());
@@ -326,6 +377,8 @@ bind("generateActivity","click",async()=>{
     response.title=response.title||"Actividad: "+topic;
     response.objective=response.objective||"Aplicar los conceptos principales del tema "+topic+".";
     response.instructions=response.instructions||"Desarrolla el producto solicitado y justifica tus decisiones.";
+    response.objectiveSpecific=response.objectiveSpecific||$f("genSpecificObjective").value.trim();
+    response.skills=response.skills||$f("genSkills").value.trim();
     response.product=response.product||$f("genProduct").value;
     response.steps=asArray(response.steps);response.requirements=asArray(response.requirements);response.materials=asArray(response.materials);
     response.sourceText="NOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\n"+criteria.map(c=>c.criterion+" | "+c.description+" | "+c.points).join("\n");
