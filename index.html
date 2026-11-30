@@ -608,7 +608,7 @@ async function extractTextInBrowser(file){
  if(ext==="txt"||ext==="md")return (await file.text()).trim();
  if(ext==="docx"){
   const mammoth=await loadBrowserLibrary("mammoth","https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js");
-  const result=await const buffer=await file.arrayBuffer();
+  const buffer=await file.arrayBuffer();
   const result=await mammoth.extractRawText({arrayBuffer:buffer});
   const documentText=String(result.value||"").trim();
   const JSZip=await browserZip();
