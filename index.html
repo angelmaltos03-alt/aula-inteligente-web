@@ -532,7 +532,7 @@ $("attendanceFile").addEventListener("change",()=>{
 });
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function tab(id){document.querySelectorAll(".tab,.panel").forEach(x=>x.classList.remove("active"));document.querySelector('[data-tab="'+id+'"]').classList.add("active");$(id).classList.add("active");refresh()}
-async function health(){try{const j=await(await fetch(API_BASE_URL+"/api/health")).json();$("apiStatus").textContent=j.engine==="local-rules"?"Motor local activo · sin IA":"Servidor conectado"}catch(e){$("apiStatus").textContent="No se pudo conectar con el servidor"}}
+function health(){$("apiStatus").textContent="Lectura y rúbricas locales · sin Render";}
 function normalizeRubricScale(){
  const items=db.activity.rubric||[];
  const sourceTotal=items.reduce((a,x)=>a+(Number(x.originalPoints??x.points)||0),0);
@@ -578,19 +578,711 @@ function drawPenalties(){
  $("penalties").querySelectorAll("[data-original-amount]").forEach(x=>x.onchange=()=>{const p=db.activity.penalties[+x.dataset.originalAmount];p.originalAmount=Math.max(0,Number(x.value)||0);p.amount=Math.round(p.originalAmount*factor*100)/100;drawPenalties()});
  $("penalties").querySelectorAll("[data-mode]").forEach(x=>x.onchange=()=>{const p=db.activity.penalties[+x.dataset.mode];p.mode=x.value;if(p.mode==="invalidante"){p.amount=0;p.originalAmount=0;p.invalidating=true}else{p.invalidating=false;p.amount=Math.round((Number(p.originalAmount)||0)*factor*100)/100}drawPenalties()});
 }
+
+function cleanText(s){
+ return String(s||"").replace(/\r/g,"").replace(/\*\*/g,"").replace(/__/g,"").replace(/\x60/g,"").replace(/<[^>]*>/g,"").replace(/&nbsp;/gi," ").trim();
+}
+function decodeXml(s){
+ return String(s||"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_m,n)=>String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi,(_m,n)=>String.fromCodePoint(parseInt(n,16)));
+}
+const browserLibraryPromises={};
+function loadBrowserLibrary(globalName,url){
+ if(window[globalName])return Promise.resolve(window[globalName]);
+ if(browserLibraryPromises[globalName])return browserLibraryPromises[globalName];
+ browserLibraryPromises[globalName]=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  script.src=url;script.async=true;
+  script.onload=()=>window[globalName]?resolve(window[globalName]):reject(new Error("La biblioteca "+globalName+" no quedó disponible."));
+  script.onerror=()=>{delete browserLibraryPromises[globalName];reject(new Error("No pude cargar "+globalName+" desde la biblioteca pública."));};
+  document.head.appendChild(script);
+ });
+ return browserLibraryPromises[globalName];
+}
+async function browserZip(){
+ return loadBrowserLibrary("JSZip","https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js");
+}
+async function browserOcr(){
+ const T=await loadBrowserLibrary("Tesseract","https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
+ if(!window.__aulaOcrWorker)window.__aulaOcrWorker=await T.createWorker("spa+eng");
+ return window.__aulaOcrWorker;
+}
+async function extractTextInBrowser(file){
+ if(!file)throw new Error("No se seleccionó ningún archivo.");
+ if(file.size>20*1024*1024)throw new Error("El archivo supera el límite de 20 MB.");
+ const ext=(file.name.split(".").pop()||"").toLowerCase();
+ if(ext==="txt"||ext==="md")return (await file.text()).trim();
+ if(ext==="docx"){
+  const mammoth=await loadBrowserLibrary("mammoth","https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js");
+  const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
+  const text=String(result.value||"").trim();
+  if(text.length>=10)return text;
+  throw new Error("El Word no contiene texto reconocible. Convierte el documento a PDF o revisa que no sea solo una imagen.");
+ }
+ if(ext==="pptx"){
+  const JSZip=await browserZip();
+  const zip=await JSZip.loadAsync(await file.arrayBuffer());
+  const names=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/i.test(n)).sort((a,b)=>Number(a.match(/slide(\d+)/i)?.[1]||0)-Number(b.match(/slide(\d+)/i)?.[1]||0));
+  const slides=[];
+  for(const name of names){
+   const xml=await zip.files[name].async("string");
+   const words=[...xml.matchAll(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g)].map(m=>decodeXml(m[1]));
+   if(words.length)slides.push(words.join(" "));
+  }
+  const text=slides.join("\n\n").trim();
+  if(text.length<10)throw new Error("No encontré texto seleccionable en las diapositivas.");
+  return text;
+ }
+ if(ext==="pdf"){
+  const pdfjs=await loadBrowserLibrary("pdfjsLib","https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+  pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  const pages=[];let totalChars=0;
+  for(let n=1;n<=Math.min(pdf.numPages,30);n++){
+   const page=await pdf.getPage(n);
+   const content=await page.getTextContent();
+   const pageText=content.items.map(x=>x.str||"").join(" ").trim();
+   if(pageText){pages.push("PÁGINA "+n+"\n"+pageText);totalChars+=pageText.length;}
+  }
+  if(totalChars>=30)return pages.join("\n\n");
+  const worker=await browserOcr(),ocrPages=[];
+  for(let n=1;n<=Math.min(pdf.numPages,15);n++){
+   const page=await pdf.getPage(n),viewport=page.getViewport({scale:1.6});
+   const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+   await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+   const result=await worker.recognize(canvas);
+   if(result.data?.text?.trim())ocrPages.push("PÁGINA "+n+"\n"+result.data.text.trim());
+   page.cleanup();
+  }
+  await pdf.destroy();
+  const ocrText=ocrPages.join("\n\n").trim();
+  if(ocrText.length<10)throw new Error("El PDF no contiene texto reconocible. Comprueba la calidad del escaneo.");
+  return ocrText;
+ }
+ if(["png","jpg","jpeg","webp","bmp"].includes(ext)){
+  const worker=await browserOcr(),result=await worker.recognize(file);
+  const text=String(result.data?.text||"").trim();
+  if(text.length<5)throw new Error("No se pudo reconocer texto en la imagen.");
+  return text;
+ }
+ throw new Error("Formato no compatible. Usa PDF, DOCX, PPTX, TXT, MD o imagen JPG/PNG/WEBP.");
+}
+
+function tableCells(line){
+  const trimmed=line.trim();
+  if(!trimmed.includes("|"))return null;
+  return trimmed.replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>cleanText(x));
+}
+function numberInCell(value,allowPlain=true){
+  const s=String(value||"").replace(/,/g,".");
+  const withUnit=s.match(/[-−+]?\s*(\d+(?:\.\d+)?)\s*(?:pts?\.?|puntos?)/i);
+  if(withUnit)return Math.abs(Number(withUnit[1]));
+  if(allowPlain&&/^\s*\d+(?:\.\d+)?\s*$/.test(s))return Math.abs(Number(s.trim()));
+  return null;
+}
+function extractLabeledValue(text,labelPattern){
+  const lines=String(text||"").replace(/\u00a0/g," ").split("\n");
+  const metadataLabels=new Set([
+    "docente","academia","asignatura","carrera","nombre del alumno","nombre del estudiante",
+    "nombre de actividad","cuatrimestre","seccion","turno","actividad","valor","obtiene",
+    "fecha de entrega","lugar de entrega","objetivo general","objetivo especifico",
+    "habilidades a desarrollar","instrucciones","rubrica de evaluacion","penalizaciones",
+    "encuadre de evaluacion","notas importantes","nombre y firma del docente"
+  ]);
+  const splitCells=line=>{
+    const raw=String(line||"").trim();
+    if(raw.includes("|"))return raw.replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>cleanText(x));
+    if(raw.includes("\t"))return raw.split("\t").map(x=>cleanText(x));
+    if(/\s{2,}/.test(raw))return raw.split(/\s{2,}/).map(x=>cleanText(x));
+    return null;
+  };
+  const isLabel=value=>{
+    const n=norm(value);
+    return metadataLabels.has(n)||[...metadataLabels].some(x=>n===x);
+  };
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    if(!labelPattern.test(norm(line)))continue;
+    const cells=splitCells(line);
+    if(cells){
+      const idx=cells.findIndex(c=>labelPattern.test(norm(c)));
+      if(idx>=0){
+        for(const value of cells.slice(idx+1)){
+          const candidate=cleanText(value);
+          if(candidate&&!isLabel(candidate)&&!labelPattern.test(norm(candidate)))return candidate;
+        }
+      }
+    }
+    const match=labelPattern.exec(cleanText(line));
+    if(match){
+      const remainder=cleanText(cleanText(line).slice(match.index+match[0].length).replace(/^[|:\s*-]+/,""));
+      if(remainder&&!isLabel(remainder)&&!labelPattern.test(norm(remainder)))return remainder;
+    }
+    for(let j=i+1;j<Math.min(lines.length,i+6);j++){
+      const nextLine=cleanText(lines[j]);
+      if(!nextLine||/^[-|:\s]+$/.test(nextLine))continue;
+      const nextCells=splitCells(lines[j]);
+      if(nextCells){
+        const found=nextCells.find(value=>value&&!isLabel(value)&&!labelPattern.test(norm(value)));
+        if(found)return cleanText(found);
+      }
+      if(isLabel(nextLine)||labelPattern.test(norm(nextLine)))continue;
+      const next=nextLine.replace(/^[|:\s*-]+/,"").trim();
+      if(next&&!isLabel(next))return next;
+    }
+  }
+  return "";
+}
+function sectionLines(text,headingPattern,endPattern){
+  const lines=String(text||"").split("\n");
+  const start=lines.findIndex(line=>headingPattern.test(norm(line)));
+  if(start<0)return [];
+  let end=lines.length;
+  for(let i=start+1;i<lines.length;i++){if(endPattern.test(norm(lines[i]))){end=i;break;}}
+  return lines.slice(start+1,end);
+}
+function parseRubric(text){
+  const lines=String(text||"").replace(/\u00a0/g," ").split("\n");
+  const rubricHeadings=[];
+  for(let i=0;i<lines.length;i++){
+    if(/^\s*(?:#{1,6}\s*)?rubrica de evaluacion\s*:?\s*$/i.test(norm(lines[i]).replace(/\s+/g," ")))rubricHeadings.push(i);
+    else if(/rubrica de evaluacion/.test(norm(lines[i]))&&/^(?:#{1,6}\s*)?/.test(lines[i]))rubricHeadings.push(i);
+  }
+  const addUnique=(list,name,points,why="")=>{
+    const cleaned=cleanText(name).replace(/^\d+[\).]\s*/,"").replace(/\s+/g," ").trim();
+    if(!cleaned||!Number.isFinite(points)||points<=0)return;
+    const existing=list.find(x=>norm(x.name)===norm(cleaned));
+    if(existing){if(!existing.why&&why)existing.why=cleanText(why);return;}
+    list.push({id:"c"+(list.length+1),name:cleaned,points,originalPoints:points,why:cleanText(why),source:"extraido_automaticamente"});
+  };
+  const cellsOf=line=>{
+    const raw=String(line||"").trim();
+    if(!raw)return null;
+    if(raw.includes("|"))return raw.replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>cleanText(x));
+    if(raw.includes("\t"))return raw.split("\t").map(x=>cleanText(x));
+    if(/\s{2,}/.test(raw))return raw.split(/\s{2,}/).map(x=>cleanText(x));
+    return null;
+  };
+  const pointAtEnd=line=>{
+    const raw=cleanText(line).trim().replace(/\*\*/g,"");
+    const m=raw.match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:pts?\.?|puntos?)?\s*$/i);
+    if(!m)return null;
+    const value=Number(m[1].replace(",","."));
+    return Number.isFinite(value)&&value>0?value:null;
+  };
+  const headingEnd=i=>{
+    for(let j=i+1;j<lines.length;j++){
+      const n=norm(lines[j]);
+      if(/^(penalizaciones|encuadre de evaluacion|notas importantes)$/.test(n))return j;
+      if(/^#{1,6}\s/.test(lines[j])&&/^(caso de analisis|conclusiones|bibliografia|requisitos del documento|penalizaciones|encuadre de evaluacion|notas importantes)$/.test(n))return j;
+    }
+    return lines.length;
+  };
+  const parseJoinedRow=(line,list)=>{
+    const raw=cleanText(line).replace(/\*\*/g,"").trim();
+    const m=raw.match(/^\s*(\d{1,2})[.)]?\s+(.+?)\s+(\d+(?:[.,]\d+)?)\s*(?:pts?\.?|puntos?)?\s*$/i);
+    if(!m)return false;
+    const body=m[2].trim();
+    const split=/\b(explica|utiliza|analiza|presenta|excelente|demuestra|describe|desarrolla|fundamenta|emplea|integra|identifica|argumenta|eval[uú]a|relaciona|organiza|cumple|aplica|considera|incluye|contiene|evidencia|muestra|justifica|propone|compara|interpreta)\b/i.exec(body);
+    if(!split||split.index===0)return false;
+    addUnique(list,body.slice(0,split.index).trim(),Number(m[3].replace(",",".")),body.slice(split.index).trim());
+    return true;
+  };
+  const parseBlock=(from,to)=>{
+    const list=[];
+    const blockLines=lines.slice(from+1,to);
+    // A. Standard Markdown, tab-separated or aligned table with a column for CONCEPTO and VALOR.
+    for(let i=0;i<blockLines.length;i++){
+      const headerCells=cellsOf(blockLines[i]);
+      const headerNorm=(headerCells||[]).map(norm);
+      const hasHeader=headerNorm.some(x=>x.includes("concepto"))&&headerNorm.some(x=>x.includes("valor")||x==="puntos"||x==="puntaje");
+      if(hasHeader){
+        const nameIndex=headerNorm.findIndex(x=>x.includes("concepto"));
+        const valueIndex=headerNorm.findIndex(x=>x.includes("valor")||x==="puntos"||x==="puntaje");
+        const criteriaIndex=headerNorm.findIndex((x,j)=>j!==nameIndex&&j!==valueIndex&&(x==="criterios"||x==="criterio"||x.includes("criterios")));
+        for(let j=i+1;j<blockLines.length;j++){
+          const line=blockLines[j].trim();
+          if(!line)continue;
+          const n=norm(line);
+          if(/^(penalizaciones|encuadre de evaluacion|notas importantes)$/.test(n))break;
+          if(/^:?-{2,}:?$/.test(line))continue;
+          const cells=cellsOf(line);
+          if(!cells)continue;
+          if(cells.every(x=>/^:?-{2,}:?$/.test(x.replace(/\s/g,""))))continue;
+          const val=numberInCell(cells[valueIndex],true);
+          if(val!=null&&cells[nameIndex])addUnique(list,cells[nameIndex],val,criteriaIndex>=0?cells[criteriaIndex]||"":"");
+        }
+      }
+    }
+    // B. Rows where the copied Word table has flattened to one numbered line per criterion.
+    for(const line of blockLines)parseJoinedRow(line,list);
+    // C. Table pasted vertically, one cell per line: 1 / Concept / Criteria / 10 pts.
+    if(!list.length){
+      let current=null;
+      const finish=()=>{
+        if(!current)return;
+        let valueIndex=-1,points=null;
+        for(let k=current.parts.length-1;k>=0;k--){
+          const v=pointAtEnd(current.parts[k]);
+          if(v!=null){valueIndex=k;points=v;break;}
+        }
+        if(points!=null){
+          const textParts=current.parts.filter((x,k)=>k!==valueIndex&&!/^\d{1,2}[.)]?$/.test(x.trim()));
+          if(textParts.length){
+            const name=textParts[0];
+            const why=textParts.slice(1).join(" ");
+            addUnique(list,name,points,why);
+          }
+        }
+        current=null;
+      };
+      for(const raw of blockLines){
+        const line=cleanText(raw).replace(/\*\*/g,"").trim();
+        if(!line)continue;
+        if(/^:?-{2,}:?$/.test(line))continue;
+        if(/^(penalizaciones|encuadre de evaluacion|notas importantes)$/i.test(norm(line))){finish();break;}
+        const cells=cellsOf(raw);
+        if(cells&&cells.length>=4){
+          const h=cells.map(norm);
+          if(h.some(x=>x.includes("concepto"))&&h.some(x=>x.includes("valor")))continue;
+          const vals=cells.map((x,k)=>({k,p:numberInCell(x,true)})).filter(x=>x.p!=null);
+          if(vals.length){
+            const v=vals[vals.length-1];
+            const textParts=cells.filter((x,k)=>k!==v.k&&!/^\d+$/.test(x.trim()));
+            if(textParts.length)addUnique(list,textParts[0],v.p,textParts.slice(1).join(" "));
+            continue;
+          }
+        }
+        const onlyNumber=line.match(/^(\d{1,2})[.)]?\s*$/);
+        const numbered=line.match(/^(\d{1,2})[.)]\s+(.+)$/);
+        if(onlyNumber){finish();current={number:onlyNumber[1],parts:[]};continue;}
+        if(numbered){finish();current={number:numbered[1],parts:[numbered[2]]};continue;}
+        if(!current)current={number:"",parts:[]};
+        current.parts.push(line);
+        if(pointAtEnd(line)!=null)finish();
+      }
+      finish();
+    }
+    return list;
+  };
+  const parsed=[];
+  if(rubricHeadings.length){
+    for(let k=0;k<rubricHeadings.length;k++){
+      const from=rubricHeadings[k];
+      const to=Math.min(k+1<rubricHeadings.length?rubricHeadings[k+1]:lines.length,headingEnd(from));
+      const block=parseBlock(from,to);
+      for(const item of block)addUnique(parsed,item.name,item.originalPoints,item.why);
+    }
+  }
+  // If a source omitted the heading style but the table headings are intact, still extract it.
+  if(!parsed.length){
+    const anyHeader=lines.findIndex(line=>{
+      const cells=cellsOf(line),h=(cells||[]).map(norm);
+      return h.some(x=>x.includes("concepto"))&&h.some(x=>x.includes("valor")||x==="puntos"||x==="puntaje");
+    });
+    if(anyHeader>=0){
+      const block=parseBlock(anyHeader-1,headingEnd(anyHeader));
+      for(const item of block)addUnique(parsed,item.name,item.originalPoints,item.why);
+    }
+  }
+  // Final robust fallback for Word/NEMAX copy-paste where Markdown pipes and table columns disappear.
+  if(!parsed.length){
+    const allNorm=lines.map(line=>norm(line));
+    const sectionIndex=rubricHeadings.length?rubricHeadings[0]:-1;
+    const headerIndex=allNorm.findIndex((n,i)=>i>(sectionIndex>=-1?sectionIndex:-1)&&n.includes("concepto")&&n.includes("criterios")&&n.includes("valor"));
+    const start=headerIndex>=0?headerIndex+1:(sectionIndex>=0?sectionIndex+1:0);
+    let end=lines.length;
+    for(let i=start;i<lines.length;i++){
+      if(/^(penalizaciones|encuadre de evaluacion|notas importantes)$/.test(allNorm[i])){end=i;break;}
+    }
+    const loose=[];
+    const finish=state=>{
+      if(!state||!state.parts.length)return;
+      let valueAt=-1,points=null;
+      for(let k=state.parts.length-1;k>=0;k--){
+        const candidate=state.parts[k].replace(/\*\*/g,"").trim();
+        const p=pointAtEnd(candidate);
+        if(p!=null){valueAt=k;points=p;break;}
+      }
+      if(points==null)return;
+      const parts=state.parts.filter((x,k)=>k!==valueAt&&!/^\d{1,2}[.)]?$/.test(x.trim()));
+      if(!parts.length)return;
+      const labelSet=new Set(["no","numero","concepto","criterio","criterios","valor","obtiene"]);
+      const useful=parts.filter(x=>!labelSet.has(norm(x)));
+      if(!useful.length)return;
+      const name=useful[0];
+      const why=useful.slice(1).join(" ");
+      addUnique(loose,name,points,why);
+    };
+    let state=null;
+    for(let i=start;i<end;i++){
+      const raw=lines[i],line=cleanText(raw).replace(/\*\*/g,"").trim(),n=norm(line);
+      if(!line||/^:?-{2,}:?$/.test(line)||["no","numero","concepto","criterio","criterios","valor","obtiene"].includes(n))continue;
+      const cells=cellsOf(raw);
+      if(cells&&cells.length>=3){
+        const h=cells.map(norm);
+        const ni=h.findIndex(x=>x.includes("concepto"));
+        const pi=h.findIndex(x=>x.includes("valor")||x==="puntos"||x==="puntaje");
+        const wi=h.findIndex((x,j)=>j!==ni&&j!==pi&&(x.includes("criterio")));
+        if(ni>=0&&pi>=0)continue;
+        const nums=cells.map((x,k)=>({k,p:numberInCell(x,true)})).filter(x=>x.p!=null);
+        if(nums.length){
+          const p=nums[nums.length-1];
+          const txt=cells.filter((x,k)=>k!==p.k&&!/^\d{1,2}$/.test(x.trim()));
+          if(txt.length)addUnique(loose,txt[0],p.p,txt.slice(1).join(" "));
+          continue;
+        }
+      }
+      const joinedBefore=loose.length;
+      parseJoinedRow(raw,loose);
+      if(loose.length>joinedBefore){state=null;continue;}
+      const onlyNumber=line.match(/^(\d{1,2})[.)]?\s*$/);
+      const numbered=line.match(/^(\d{1,2})[.)]\s+(.+)$/);
+      if(onlyNumber){finish(state);state={number:onlyNumber[1],parts:[]};continue;}
+      if(numbered){finish(state);state={number:numbered[1],parts:[numbered[2]]};continue;}
+      if(!state)state={number:"",parts:[]};
+      state.parts.push(line);
+      if(pointAtEnd(line)!=null){finish(state);state=null;}
+    }
+    finish(state);
+    for(const item of loose)addUnique(parsed,item.name,item.originalPoints,item.why);
+  }
+  return parsed.map((x,i)=>({...x,id:"c"+(i+1)}));
+}
+function parsePenalties(text,scaleFactor){
+  const allLines=String(text||"").replace(/\u00a0/g," ").replace(/\r/g,"").split("\n");
+  const headingStart=/^\s*(?:#{1,6}\s*)?(?:\*\*|__)?penalizaciones(?:\*\*|__)?(?=\s|[:\-–—]|$)\s*[:\-–—]?\s*/i;
+  const isEndHeading=line=>{
+    const value=norm(cleanText(line).replace(/^#{1,6}\s*/,"").replace(/\*\*/g,"").replace(/__/g,"").replace(/[:：]+$/,""));
+    return ["encuadre de evaluacion","notas importantes","nombre y firma del docente","nombre y firma","firma del docente","bibliografia","requisitos del documento"].includes(value);
+  };
+  const trimAtEndHeading=value=>{
+    const m=String(value||"").match(/\b(?:ENCUADRE\s+DE\s+EVALUACI[ÓO]N|NOTAS\s+IMPORTANTES|NOMBRE\s+Y\s+FIRMA\s+DEL\s+DOCENTE)\b/i);
+    return m?String(value).slice(0,m.index).trim():String(value||"").trim();
+  };
+  let headingIndex=-1,inlineBody="";
+  for(let i=0;i<allLines.length;i++){
+    const m=allLines[i].match(headingStart);
+    if(m){headingIndex=i;inlineBody=trimAtEndHeading(allLines[i].slice(m[0].length));break;}
+    if(norm(allLines[i])==="penalizaciones"){headingIndex=i;break;}
+  }
+  if(headingIndex<0)return [];
+  const sourceLines=[];
+  if(inlineBody)sourceLines.push(inlineBody);
+  for(let i=headingIndex+1;i<allLines.length;i++){
+    const raw=allLines[i];
+    if(isEndHeading(raw))break;
+    const inlineEnd=raw.search(/\b(?:ENCUADRE\s+DE\s+EVALUACI[ÓO]N|NOTAS\s+IMPORTANTES|NOMBRE\s+Y\s+FIRMA\s+DEL\s+DOCENTE)\b/i);
+    if(inlineEnd>=0){
+      const before=raw.slice(0,inlineEnd).trim();
+      if(before)sourceLines.push(before);
+      break;
+    }
+    sourceLines.push(trimAtEndHeading(raw));
+  }
+  const splitLabels=[
+    "Información copiada sin análisis propio","Uso de inteligencia artificial",
+    "Plagio comprobado","No desarrollar el caso de análisis",
+    "Bibliografía insuficiente","Ortografía deficiente",
+    "Entrega fuera de la fecha establecida","Entrega fuera de fecha",
+    "Archivo diferente a PDF","No incluir conclusiones personales"
+  ];
+  const splitLine=raw=>{
+    const line=String(raw||"").trim();
+    if(!line)return [];
+    const bulletParts=line.split(/\s*[•●▪◦]\s*/).filter(Boolean);
+    const out=[];
+    for(const part of bulletParts){
+      const lower=part.toLocaleLowerCase();
+      const positions=[];
+      for(const label of splitLabels){
+        let p=lower.indexOf(label.toLocaleLowerCase());
+        while(p>=0){positions.push(p);p=lower.indexOf(label.toLocaleLowerCase(),p+label.length);}
+      }
+      const unique=[...new Set(positions)].sort((a,b)=>a-b);
+      if(unique.length>1){
+        for(let i=0;i<unique.length;i++){
+          const segment=part.slice(unique[i],unique[i+1]??part.length).trim();
+          if(segment)out.push(segment);
+        }
+      }else out.push(part);
+    }
+    return out;
+  };
+  const items=[],seen=new Set();
+  const add=(name,detail,amount,mode,unit)=>{
+    name=cleanText(name).replace(/^[\d.)\s\-–—]+/,"").replace(/[：:]\s*$/,"").trim();
+    detail=cleanText(detail).trim();
+    if(!name)return;
+    const key=norm(name);
+    if(!key||seen.has(key))return;
+    seen.add(key);
+    const invalidating=mode==="invalidante";
+    items.push({
+      id:"p"+(items.length+1),name,trigger:detail,
+      amount:invalidating?0:Math.round(amount*scaleFactor*100)/100,
+      originalAmount:invalidating?0:amount,
+      mode,invalidating,unit:unit||"",source:"explicito",
+      why:invalidating
+        ?"Regla invalidante: cuando el docente confirma y selecciona esta sanción, la evidencia recibe 0 en el componente de rúbrica."
+        :"Extraída literalmente del apartado de penalizaciones.",
+      approved:false
+    });
+  };
+  const processPair=(nameText,detailText)=>{
+    const combined=(String(nameText||"")+" "+String(detailText||"")).trim();
+    const colon=String(nameText||"").search(/[:：]/);
+    if(colon>0){
+      detailText=String(nameText).slice(colon+1)+" "+String(detailText||"");
+      nameText=String(nameText).slice(0,colon);
+    }
+    const full=norm(combined),detail=String(detailText||combined).trim(),dn=norm(detail);
+    const numericMatch=detail.match(/(?:[-−–—﹣－]\s*)?(\d+(?:[.,]\d+)?)\s*(?:pts?\.?|puntos?)\b/i)
+      ||detail.match(/[-−–—﹣－]\s*(\d+(?:[.,]\d+)?)(?!\d)/);
+    const qualitative=/reprobacion automatica|reprobatoria|invalidada|invalidar|reprobacion|reprobado|descalificad|actividad anulada|evidencia anulada/.test(full);
+    const ai=/inteligencia artificial|\buso de ia\b|\bia generativa\b/.test(full);
+    const plagiarism=/plagio|plagiad|copia textual/.test(full);
+    const invalidating=(ai||plagiarism)&&(
+      qualitative||/cero|0 puntos|no se permite|queda anulada|se invalida|automaticamente/.test(full)
+    );
+    if(!numericMatch&&!qualitative&&!invalidating)return false;
+    const amount=numericMatch?Number(numericMatch[1].replace(",",".")):0;
+    const mode=invalidating?"invalidante":
+      /por cada dia|por dia/.test(dn)?"por_dia":
+      /por cada|cada \d+/.test(dn)?"por_evento":
+      qualitative&&!numericMatch?"manual":"fijo";
+    const unit=(detail.match(/por cada\s+[^,.;]+|cada\s+\d+\s+[^,.;]+/i)||[])[0]||"";
+    add(nameText,detail,amount,mode,unit);
+    return true;
+  };
+  let pending="";
+  for(const raw of sourceLines){
+    for(let part of splitLine(raw)){
+      part=cleanText(part).replace(/^[\s>*•●▪◦\-–—]+/,"").replace(/^\d{1,2}[.)]\s*/,"").trim();
+      if(!part)continue;
+      const hasDetail=/[:：]/.test(part);
+      const hasValue=/(?:[-−–—﹣－]\s*)?\d+(?:[.,]\d+)?\s*(?:pts?\.?|puntos?)\b/i.test(part);
+      const hasQualitative=/reprobatoria|reprobacion|reprobado|invalidada|invalidar|descalificad|actividad anulada|evidencia anulada/i.test(part);
+      if(hasDetail){
+        if(pending){processPair(pending,part);pending="";}
+        else processPair(part,"");
+        continue;
+      }
+      if(hasValue||hasQualitative){
+        if(pending){processPair(pending,part);pending="";}
+        else processPair(part,"");
+        continue;
+      }
+      if(pending)pending+=" "+part;
+      else pending=part;
+    }
+  }
+  if(pending)processPair(pending,"");
+  return items;
+}
+function parseWeights(text){
+  const lines=sectionLines(text,/encuadre de evaluacion/,/notas importantes|nombre y firma/);
+  const weights={rubric:0,attendance:0,classActivities:0};
+  const names={rubric:"Rúbrica",attendance:"Asistencias",classActivities:"Actividades de clase"};
+  let found=0;
+  for(const raw of lines){
+    const line=cleanText(raw);
+    const m=line.match(/(\d+(?:[.,]\d+)?)\s*%/);
+    if(!m)continue;
+    const n=norm(line);
+    const value=Number(m[1].replace(",","."));let key=null;
+    if(/rubrica|actividad evaluada|trabajo/.test(n))key="rubric";
+    else if(/asistencia/.test(n))key="attendance";
+    else if(/actividades? de clase|actividad en clase/.test(n))key="classActivities";
+    if(key){weights[key]=value;found++;}
+  }
+  if(!found)return {weights:{rubric:50,attendance:20,classActivities:30},evaluationWeights:[],note:"La actividad no especifica ponderaciones válidas. Se conserva el encuadre institucional configurado en AULA: rúbrica 50%, asistencia 20% y actividades de clase 30%."};
+  const total=weights.rubric+weights.attendance+weights.classActivities;
+  return {
+    weights,
+    evaluationWeights:Object.entries(weights).filter(([,v])=>v>0).map(([k,v])=>({name:names[k],percent:v})),
+    note:Math.abs(total-100)>.01?"El encuadre de la actividad suma "+total+"%, no 100%. No se aplicará automáticamente; se conserva el encuadre institucional 50/20/30 hasta que el docente lo valide.":""
+  };
+}
+function cleanSectionLines(lines){
+  return lines.map(raw=>cleanText(raw))
+    .map(line=>line.replace(/^#{1,6}\s*/,"").trim())
+    .filter(line=>line&&!/^[:\-\s|]+$/.test(line)&&!/^:?-{2,}:?$/.test(line));
+}
+function sectionText(lines){
+  return cleanSectionLines(lines).join("\n");
+}
+const ACTIVITY_SECTION_ALIASES={
+ activityTitle:["nombre de actividad","nombre de la actividad","titulo de actividad","titulo de la actividad"],
+ objectiveGeneral:["objetivo general","objetivo de la actividad","proposito general","proposito de la actividad"],
+ objectiveSpecific:["objetivo especifico","objetivos especificos","objetivo particular","objetivos particulares"],
+ instructions:["instrucciones","instrucciones generales","consigna","indicaciones"],
+ activities:["actividades a desarrollar","desarrollo de la actividad","actividad a desarrollar","procedimiento"],
+ expectedProduct:["entregables","producto esperado","evidencia a entregar","producto final"],
+ caseAnalysis:["caso de analisis","caso practico","caso de estudio","planteamiento del caso"],
+ conclusions:["conclusiones","conclusion","reflexion final","reflexiones finales"],
+ bibliography:["bibliografia","referencias bibliograficas","referencias","fuentes de consulta"],
+ documentRequirements:["requisitos del documento","requisitos de entrega","formato de entrega","caracteristicas del documento","presentacion del trabajo"],
+ additionalNotes:["notas importantes","observaciones","consideraciones","criterios generales"],
+ rubricMarker:["rubrica de evaluacion","rubrica"],
+ penaltiesMarker:["penalizaciones"],
+ weightsMarker:["encuadre de evaluacion"],
+ signatureMarker:["nombre y firma del docente","firma del docente"]
+};
+function detectActivityHeading(rawLine){
+ const cleaned=cleanText(rawLine).replace(/^\s*#{1,6}\s*/,"").replace(/^\s*\d+\s*[.)-]\s*/,"").replace(/^[•●▪◦]+\s*/,"").trim();
+ if(!cleaned)return null;
+ const words=cleaned.split(/\s+/);
+ for(const [key,aliases] of Object.entries(ACTIVITY_SECTION_ALIASES)){
+  for(const alias of [...aliases].sort((a,b)=>b.length-a.length)){
+   const aliasNorm=norm(alias),aliasCount=aliasNorm.split(" ").length;
+   const rawPrefix=words.slice(0,aliasCount).join(" ");
+   if(norm(rawPrefix.replace(/[:：–—|]+$/g,""))!==aliasNorm)continue;
+   if(words.length===aliasCount)return {key,inline:""};
+   if(!/[:：–—|]$/.test(rawPrefix))continue;
+   return {key,inline:words.slice(aliasCount).join(" ").trim()};
+  }
+ }
+ return null;
+}
+function extractActivitySections(source){
+ const result={};
+ let current="";
+ const push=(key,value)=>{
+  const cleaned=cleanText(value);
+  if(!key||!cleaned)return;
+  result[key]=[result[key],cleaned].filter(Boolean).join("\n");
+ };
+ for(const rawLine of String(source||"").replace(/\r/g,"").split("\n")){
+  const heading=detectActivityHeading(rawLine);
+  if(heading){
+   current=heading.key;
+   if(heading.inline)push(current,heading.inline);
+   if(["rubricMarker","penaltiesMarker","weightsMarker","signatureMarker"].includes(current))current="";
+   continue;
+  }
+  if(current)push(current,rawLine);
+ }
+ return Object.fromEntries(Object.entries(result).map(([key,value])=>[key,sectionText(value.split("\n"))]));
+}
+function parseActivity(text){
+  const source=String(text||"").replace(/\u00a0/g," ");
+  const rawRubric=parseRubric(source);
+  const sourceLines=source.split("\n");
+  const rubricHeadingIndex=sourceLines.findIndex(line=>norm(line)==="rubrica de evaluacion");
+  const rubricSectionText=rubricHeadingIndex>=0?sourceLines.slice(rubricHeadingIndex+1).join(" ").split(/penalizaciones|encuadre de evaluacion|notas importantes/i)[0]:"";
+  const rubricDiagnostics={
+    headingFound:rubricHeadingIndex>=0,
+    columnLabelsFound:/concepto/i.test(norm(rubricSectionText))&&/criterios?/i.test(norm(rubricSectionText))&&/valor/i.test(norm(rubricSectionText)),
+    extractedCriteria:rawRubric.length
+  };
+  const originalTotal=rawRubric.reduce((a,c)=>a+c.points,0);
+  const factor=originalTotal>0?100/originalTotal:1;
+  let assigned=0;
+  const rubric=rawRubric.map((c,i)=>{
+    const points=i===rawRubric.length-1?Math.round((100-assigned)*100)/100:Math.round(c.points*factor*100)/100;
+    assigned+=points;
+    return {...c,points};
+  });
+  const penalties=parsePenalties(source,factor);
+  const weightResult=parseWeights(source);
+  const extracted=extractActivitySections(source);
+  const activityTitle=extracted.activityTitle||extractLabeledValue(source,/nombre de actividad|titulo de la actividad/);
+  const objective=extracted.objectiveGeneral||extractLabeledValue(source,/objetivo general|objetivo de la actividad/);
+  const specific=extracted.objectiveSpecific||extractLabeledValue(source,/objetivo especifico/);
+  const instructions=extracted.instructions||sectionText(sectionLines(source,/^instrucciones$/, /actividades a desarrollar/));
+  const activities=extracted.activities||sectionText(sectionLines(source,/actividades a desarrollar/,/requisitos del documento|rubrica de evaluacion|penalizaciones|encuadre de evaluacion/));
+  const expectedProduct=extracted.expectedProduct||"";
+  const requirements=extracted.documentRequirements||sectionText(sectionLines(source,/requisitos del documento/,/rubrica de evaluacion|penalizaciones|encuadre de evaluacion|notas importantes/));
+  const caseAnalysis=extracted.caseAnalysis||sectionText(sectionLines(source,/caso de analisis/,/conclusiones|bibliografia|requisitos del documento|rubrica de evaluacion/));
+  const conclusions=extracted.conclusions||sectionText(sectionLines(source,/^conclusiones$/, /bibliografia|requisitos del documento|rubrica de evaluacion/));
+  const bibliography=extracted.bibliography||sectionText(sectionLines(source,/^bibliografia$/, /requisitos del documento|rubrica de evaluacion|penalizaciones/));
+  const additionalNotes=extracted.additionalNotes||"";
+  const formatBlock=(heading,body)=>body?[heading,...body.split("\n")]:[];
+  const deliverables=[
+    ...formatBlock("OBJETIVO GENERAL",objective),
+    ...formatBlock("OBJETIVO ESPECÍFICO",specific),
+    ...formatBlock("INSTRUCCIONES",instructions),
+    ...formatBlock("ACTIVIDADES A DESARROLLAR",activities),
+    ...formatBlock("PRODUCTO / ENTREGABLE",expectedProduct),
+    ...formatBlock("CASO DE ANÁLISIS",caseAnalysis),
+    ...formatBlock("CONCLUSIONES",conclusions),
+    ...formatBlock("BIBLIOGRAFÍA / REFERENCIAS",bibliography),
+    ...formatBlock("REQUISITOS DEL DOCUMENTO",requirements),
+    ...formatBlock("NOTAS IMPORTANTES",additionalNotes)
+  ];
+  const activityContext={
+    activityTitle,objectiveGeneral:objective,objectiveSpecific:specific,instructions,
+    activities,expectedProduct,caseAnalysis,conclusions,bibliography,
+    documentRequirements:requirements,additionalNotes,sourceText:source
+  };
+  const extractionDiagnostics={
+    sectionsDetected:Object.entries(activityContext).filter(([key,value])=>key!=="sourceText"&&String(value||"").trim()).map(([key])=>key),
+    sourceCharacters:source.length,
+    sourceWords:source.split(/\s+/).filter(Boolean).length,
+    sourceTextPreserved:true
+  };
+  const missing=[];
+  if(!activityTitle)missing.push("Nombre de actividad");
+  if(!objective)missing.push("Objetivo general");
+  if(!rubric.length)missing.push("Criterios con puntos en la tabla de evaluación");
+  if(!penalties.length)missing.push("Penalizaciones identificables");
+  if(!weightResult.evaluationWeights.length)missing.push("Encuadre porcentual");
+  const instructionsAndActivities=norm([instructions,activities,expectedProduct,requirements].join(" "));
+  if(!caseAnalysis&&!/caso|empresa|organizacion|situacion|problema/.test(instructionsAndActivities))missing.push("Caso de análisis (no detectado en una sección ni en las instrucciones)");
+  if(!conclusions&&!/conclusion|reflexion final|aprendizaje/.test(instructionsAndActivities))missing.push("Conclusiones (no detectadas en una sección ni en las instrucciones)");
+  if(!bibliography&&!/bibliografia|referencias|fuentes consultadas|formato apa/.test(instructionsAndActivities))missing.push("Bibliografía (no detectada en una sección ni en las instrucciones)");
+  const notes=[];
+  if(!rubric.length)notes.push("No se detectó una tabla de rúbrica con puntos. El motor no inventa criterios ni valores.");
+  else{
+    const sourceBreakdown=rawRubric.map(c=>c.name+": "+c.originalPoints+" pts").join(" · ");
+    notes.push("RÚBRICA DE EVALUACIÓN DETECTADA: "+sourceBreakdown+". TOTAL ORIGINAL: "+originalTotal+" PUNTOS. Estos son los valores de la tabla del docente; no son penalizaciones. La escala interna de 100 solo sirve para aplicar la ponderación de rúbrica del encuadre.");
+  }
+  if(weightResult.note)notes.push(weightResult.note);
+  const summary=[
+    objective?"OBJETIVO GENERAL\n"+objective:"",
+    specific?"OBJETIVO ESPECÍFICO\n"+specific:"",
+    instructions?"INSTRUCCIONES DE LA ACTIVIDAD\n"+instructions:""
+  ].filter(Boolean).join("\n\n");
+  return {
+    title:activityTitle||"Actividad sin título",
+    summary,
+    instructions,
+    activityOutline:activities,
+    caseAnalysis,
+    conclusions,
+    bibliography,
+    documentRequirements:requirements,
+    deliverables,
+    activityContext,
+    extractionDiagnostics,
+    rubric,
+    sourceRubricTotal:Math.round(originalTotal*100)/100,
+    normalizedRubricTotal:Math.round(rubric.reduce((a,c)=>a+c.points,0)*100)/100,
+    penalties,
+    evaluationWeights:weightResult.evaluationWeights,
+    weights:weightResult.weights,
+    rubric_note:notes.join(" "),
+    penalties_note:penalties.length?penalties.length+" penalización(es) extraída(s) automáticamente del apartado PENALIZACIONES, incluyendo "+penalties.filter(p=>p.mode==="invalidante").length+" regla(s) invalidante(s). Las reglas invalidantes requieren confirmación expresa del docente por entrega.":"No se detectaron penalizaciones. Verifica que el texto pegado incluya el encabezado PENALIZACIONES y sus reglas.",
+    penaltyDiagnostics:{headingFound:penalties.length>0||sourceLines.some(line=>norm(line).replace(/^penalizaciones\s*/,"")==="penalizaciones"),extractedCount:penalties.length,invalidatingCount:penalties.filter(p=>p.mode==="invalidante").length},
+    missing_information:missing,
+    parserVersion:"NEMAX-ACTIVITY-DEEP-READ-V6.0-2026.11.29",
+    rubricDiagnostics
+  };
+}
 async function analyzeActivity(source){
  const f=source==="file"?$("activityFile").files[0]:null;
  const pasted=source==="text"?$("rubricText").value.trim():"";
  if(source==="file"&&!f)return alert("Selecciona el documento.");
  if(source==="text"&&!pasted)return alert("Pega primero el texto de la actividad.");
- const d=new FormData();if(f)d.append("file",f);else d.append("rubricText",pasted);
  const status=source==="file"?$("activityStatus"):$("textStatus");
  const button=source==="file"?$("analyze"):$("analyzeText");
- status.textContent="Leyendo localmente...";button.disabled=true;
+ status.textContent="Leyendo y analizando en este navegador...";
+ button.disabled=true;
  try{
-  const r=await apiFetch("/api/analyze-activity",{method:"POST",body:d}),j=await r.json();
-  if(!r.ok)throw Error(j.error||"No se pudo leer la actividad.");
-  db.activity.title=j.title||"Actividad sin título";
+  const text=source==="text"?pasted:await extractTextInBrowser(f);
+  if(text.length>100000)throw new Error("El texto supera el límite de 100,000 caracteres.");
+  const j=parseActivity(text);
+ db.activity.title=j.title||"Actividad sin título";
   db.activity.summary=j.summary||"";
   db.activity.deliverables=j.deliverables||[];
   db.activity.context=j.activityContext||{};
@@ -624,6 +1316,8 @@ async function analyzeActivity(source){
   $("analysisNotes").hidden=!$("analysisNotes").textContent;
   drawRubric();drawPenalties();save();
   status.textContent="Lector "+(j.parserVersion||"anterior")+": "+(j.rubric?.length||0)+" criterios / "+(j.penalties?.length||0)+" penalizaciones extraídos. Rúbrica: "+(j.rubric?.length?Number(j.sourceRubricTotal||0)+" puntos":"NO DETECTADA")+". Penalizaciones: "+(j.penalties?.length?j.penalties.length+" detectadas":"NO DETECTADAS")+".";
+ }catch(e){status.textContent="Error: "+e.message}
+ finally{button.disabled=false}
  }catch(e){status.textContent="Error: "+e.message}
  finally{button.disabled=false}
 }
