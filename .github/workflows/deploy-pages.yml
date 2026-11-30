@@ -29,6 +29,7 @@ jobs:
           mkdir -p _site
           cp index.html _site/index.html
           cp ai-worker.js _site/ai-worker.js
+          cp features.js _site/features.js
           touch _site/.nojekyll
       - name: Cargar artefacto
         uses: actions/upload-pages-artifact@v3
