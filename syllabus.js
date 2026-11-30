@@ -52,12 +52,16 @@ async function readFile(file){
 function sampleSource(source,maxChars=15000){
  const text=String(source||"").trim();
  if(text.length<=maxChars)return text;
- const sections=text.split(/\n{2,}/).map(item=>item.trim()).filter(Boolean);
- const first=sections.slice(0,8),last=sections.slice(-5),middle=sections.slice(8,-5);
- const candidates=[...first,...middle.filter((_,i)=>i%Math.max(1,Math.ceil(middle.length/7))===0),...last];
- let used=0;const selected=[];
- for(const section of candidates){if(used+section.length<=maxChars){selected.push(section);used+=section.length;}}
- return selected.join("\n\n")+"\n\n[Secciones omitidas por límite de contexto; no inventar temas no presentes en el material.]";
+ const pieces=[];
+ for(let start=0;start<text.length;start+=1000)pieces.push(text.slice(start,start+1000));
+ const selectedIndices=new Set();
+ [0,1,2,3,4].forEach(index=>selectedIndices.add(index));
+ for(let index=1;index<=9;index++)selectedIndices.add(Math.round((pieces.length-1)*index/10));
+ [pieces.length-5,pieces.length-4,pieces.length-3,pieces.length-2,pieces.length-1].forEach(index=>{if(index>=0)selectedIndices.add(index);});
+ const selected=[...selectedIndices].sort((a,b)=>a-b).map(index=>pieces[index]).filter(Boolean);
+ let result=selected.join("\n\n");
+ if(result.length>maxChars)result=result.slice(0,maxChars);
+ return result+"\n\n[Fragmentos distribuidos a lo largo del material por límite de contexto; revisar fuente completa para confirmar la dosificación.]";
 }
 function selectedTopics(partial=0){
  if(!plan?.approved)return [];
