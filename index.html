@@ -1269,6 +1269,563 @@ function parseActivity(text){
     rubricDiagnostics
   };
 }
+function studentNameTokens(value){
+  return norm(value).split(/\s+/).filter(t=>t.length>1&&!["de","del","la","las","los","y"].includes(t));
+}
+function extractStudentIdentity(text){
+  const source=String(text||"").slice(0,16000).replace(/\u00a0/g," ");
+  const lines=source.split(/\n/).slice(0,100);
+  const labels=[
+    "nombre completo del alumno","nombre completo del estudiante",
+    "nombre del alumno","nombre del estudiante","nombre de alumno","nombre de estudiante",
+    "alumna","alumno","estudiante","nombre completo",
+    "presentado por","presentada por","elaborado por","elaborada por",
+    "realizado por","realizada por","autor","autora"
+  ];
+  const stop=/^(matricula|matr[ií]cula|grupo|carrera|semestre|cuatrimestre|asignatura|materia|docente|profesor|fecha|actividad|instituto|universidad|plantel|seccion|turno)\b/i;
+  const cleanCandidate=value=>{
+    let result=cleanText(value)
+      .replace(/^\s*[:：\-–—|*]+\s*/,"")
+      .replace(/\s*\|\s*.*$/,"")
+      .replace(/\s{2,}.+$/,"")
+      .trim();
+    const stopAt=result.search(/\b(?:matr[ií]cula|grupo|carrera|semestre|cuatrimestre|asignatura|materia|docente|fecha de entrega|turno|secci[oó]n)\s*[:：|]/i);
+    if(stopAt>0)result=result.slice(0,stopAt).trim();
+    result=result.replace(/[;,|]+$/,"").trim();
+    if(studentNameTokens(result).length<2||stop.test(result))return "";
+    if(result.length>100)return "";
+    return result;
+  };
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i].replace(/\*\*/g,"").replace(/__/g,"").trim();
+    if(!line)continue;
+    const cells=line.includes("|")?line.replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>cleanText(x)):null;
+    if(cells){
+      for(let j=0;j<cells.length;j++){
+        const label=norm(cells[j]).replace(/:$/,"");
+        if(labels.some(x=>norm(x)===label)){
+          for(let k=j+1;k<cells.length;k++){
+            const value=cleanCandidate(cells[k]);
+            if(value)return {name:value,label:cells[j],method:"etiqueta_tabla",excerpt:line.slice(0,260)};
+          }
+        }
+      }
+    }
+    for(const label of labels){
+      const re=new RegExp("(^|[^a-z0-9])("+label+")\\s*(?:[:：\\-–—]\\s*|\\|\\s*)?(.+)$","i");
+
+      const match=line.match(re);
+      if(match){
+        const value=cleanCandidate(match[3]);
+        if(value)return {name:value,label:match[2],method:"etiqueta_texto",excerpt:line.slice(0,260)};
+      }
+    }
+  }
+  for(let i=0;i<lines.length;i++){
+    const labelLine=cleanText(lines[i]).replace(/\*\*/g,"").replace(/__/g,"").replace(/^[|:\s]+|[|:\s]+$/g,"");
+    if(!labelLine)continue;
+    const labelNorm=norm(labelLine);
+    if(!labels.some(x=>norm(x)===labelNorm))continue;
+    for(let j=i+1;j<Math.min(lines.length,i+5);j++){
+      const candidateLine=cleanText(lines[j]).replace(/\*\*/g,"").trim();
+      if(!candidateLine||/^[-|:\s]+$/.test(candidateLine))continue;
+      const candidate=cleanCandidate(candidateLine);
+      if(candidate)return {name:candidate,label:labelLine,method:"etiqueta_linea_siguiente",excerpt:labelLine+" → "+candidateLine.slice(0,200)};
+      if(/^(matricula|grupo|carrera|semestre|cuatrimestre|asignatura|materia|docente|fecha|actividad|instituto|universidad|plantel|seccion|turno)\b/i.test(candidateLine))break;
+    }
+  }
+  return {name:"",label:"",method:"sin_etiqueta",excerpt:source.slice(0,260).replace(/\s+/g," ").trim()};
+}
+function compareStudentToName(studentName,detectedName){
+  const a=studentNameTokens(studentName),b=studentNameTokens(detectedName);
+  if(!a.length||!b.length)return 0;
+  const shared=a.filter(t=>b.includes(t)).length;
+  const precision=shared/b.length,recall=shared/a.length;
+  if(shared===a.length&&shared===b.length)return 1;
+  return Math.round((2*precision*recall/(precision+recall||1))*1000)/1000;
+}
+function identifyStudentMatch(identity,text,students){
+  const candidates=Array.isArray(students)?students.filter(s=>s&&s.id&&s.name):[];
+  if(!candidates.length)return {match:null,candidates:[]};
+  const detected=identity.name;
+  let ranked=[];
+  if(detected){
+    ranked=candidates.map(s=>({studentId:s.id,name:s.name,confidence:compareStudentToName(s.name,detected),method:"nombre_extraido"}));
+  }else{
+    const firstText=norm(String(text||"").slice(0,16000));
+    const textTokens=new Set(firstText.split(/\s+/));
+    ranked=candidates.map(s=>{
+      const tokens=studentNameTokens(s.name);
+      const matched=tokens.filter(t=>textTokens.has(t)).length;
+      const coverage=tokens.length?matched/tokens.length:0;
+      const phrase=firstText.includes(norm(s.name));
+      return {studentId:s.id,name:s.name,confidence:phrase?0.96:coverage>=.75&&tokens.length>=3?Math.round(coverage*.88*1000)/1000:0,method:phrase?"nombre_en_documento":"coincidencia_tokens"};
+    });
+  }
+  ranked.sort((a,b)=>b.confidence-a.confidence);
+  const best=ranked[0]||null;
+  const second=ranked[1]||null;
+  const ambiguous=!!(best&&second&&best.confidence>=.78&&(best.confidence-second.confidence)<.12);
+  const accepted=best&&best.confidence>=.78&&!ambiguous?best:null;
+  return {match:accepted,ambiguous,candidates:ranked.filter(x=>x.confidence>=.4).slice(0,3)};
+}
+function decodeXlsxXmlText(value){
+  return String(value||"")
+    .replace(/&#x([0-9a-f]+);/gi,(_,hex)=>{try{return String.fromCodePoint(parseInt(hex,16));}catch{return "";}})
+    .replace(/&#([0-9]+);/g,(_,num)=>{try{return String.fromCodePoint(Number(num));}catch{return "";}})
+    .replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"')
+    .replace(/&apos;/g,"'").replace(/&amp;/g,"&");
+}
+function stripXlsxXmlTagPrefixes(xml){
+  return String(xml||"").replace(/(<\/?)[A-Za-z_][\w.-]*:/g,"$1");
+}
+function parseXlsxXmlAttributes(source){
+  const attributes={};
+  for(const match of String(source||"").matchAll(/([^\s"'<>/=]+)\s*=\s*("([^"]*)"|'([^']*)')/g)){
+    attributes[match[1]]=decodeXlsxXmlText(match[3]??match[4]??"");
+  }
+  return attributes;
+}
+function xlsxRelationshipPath(target){
+  let value=String(target||"").replace(/\\/g,"/").replace(/^\/+/,"");
+  if(!value.startsWith("xl/"))value="xl/"+value;
+  const parts=[];
+  for(const part of value.split("/")){
+    if(!part||part===".")continue;
+    if(part==="..")parts.pop();else parts.push(part);
+  }
+  return parts.join("/");
+}
+function xlsxColumnNumber(letters){
+  let value=0;
+  for(const char of String(letters||"").toUpperCase()){
+    const code=char.charCodeAt(0);
+    if(code<65||code>90)break;
+    value=value*26+code-64;
+  }
+  return value;
+}
+function parseXlsxSharedStrings(xml){
+  const normalized=stripXlsxXmlTagPrefixes(xml);
+  const strings=[];
+  for(const match of normalized.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)){
+    const runs=[];
+    for(const textMatch of match[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)){
+      runs.push(decodeXlsxXmlText(textMatch[1].replace(/<[^>]*>/g,"")));
+    }
+    strings.push(runs.join(""));
+  }
+  return strings;
+}
+function parseXlsxCellValue(attributes,body,sharedStrings){
+  const type=String(attributes.t||"");
+  if(type==="inlineStr"){
+    const values=[...String(body||"").matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(m=>decodeXlsxXmlText(m[1].replace(/<[^>]*>/g,"")));
+    return values.join("");
+  }
+  const valueMatch=String(body||"").match(/<v\b[^>]*>([\s\S]*?)<\/v>/);
+  if(!valueMatch)return null;
+  const raw=decodeXlsxXmlText(valueMatch[1].replace(/<[^>]*>/g,"")).trim();
+  if(type==="s"){
+    const index=Number(raw);
+    return Number.isInteger(index)&&index>=0?sharedStrings[index]??"": "";
+  }
+  if(type==="str"||type==="e")return raw;
+  if(type==="b")return raw==="1";
+  if(type==="d")return raw;
+  if(raw==="")return null;
+  const numeric=Number(raw);
+  return Number.isFinite(numeric)?numeric:raw;
+}
+async function loadAttendanceWorkbookWithJSZip(inputBuffer){
+  const JSZip=await browserZip();
+  const archive=await JSZip.loadAsync(inputBuffer);
+  const read=async name=>{
+    const entry=archive.file(name);
+    return entry?entry.async("string"):"";
+  };
+  const workbookXml=stripXlsxXmlTagPrefixes(await read("xl/workbook.xml"));
+  const relationshipsXml=stripXlsxXmlTagPrefixes(await read("xl/_rels/workbook.xml.rels"));
+  if(!workbookXml||!relationshipsXml)throw new Error("El archivo no contiene workbook.xml o sus relaciones internas.");
+  const relationships=new Map();
+  for(const match of relationshipsXml.matchAll(/<Relationship\b([^>]*)\/?>/g)){
+    const attrs=parseXlsxXmlAttributes(match[1]);
+    if(attrs.Id&&attrs.Target)relationships.set(attrs.Id,{target:xlsxRelationshipPath(attrs.Target),type:attrs.Type||""});
+  }
+  let sharedStrings=[];
+  const sharedRelation=[...relationships.values()].find(rel=>/\/sharedStrings$/.test(rel.type));
+  const sharedPath=sharedRelation?.target||"xl/sharedStrings.xml";
+  const sharedXml=await read(sharedPath);
+  if(sharedXml)sharedStrings=parseXlsxSharedStrings(sharedXml);
+  const worksheets=[];
+  for(const match of workbookXml.matchAll(/<sheet\b([^>]*)\/?>/g)){
+    const attrs=parseXlsxXmlAttributes(match[1]);
+    const relationId=attrs["r:id"]||attrs.id;
+    const relation=relationships.get(relationId);
+    if(!attrs.name||!relation?.target||!relation.type.endsWith("/worksheet"))continue;
+    const sheetXml=stripXlsxXmlTagPrefixes(await read(relation.target));
+    if(!sheetXml)continue;
+    const rowData=new Map();
+    let rowCount=0,maxColumn=0;
+    for(const rowMatch of sheetXml.matchAll(/<row\b([^>]*)>/g)){
+      const rowAttrs=parseXlsxXmlAttributes(rowMatch[1]);
+      rowCount=Math.max(rowCount,Number(rowAttrs.r)||0);
+    }
+    for(const cellMatch of sheetXml.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+      const attrs=parseXlsxXmlAttributes(cellMatch[1]);
+      const address=String(attrs.r||"").match(/^([A-Z]+)(\d+)$/i);
+      if(!address)continue;
+      const column=xlsxColumnNumber(address[1]);
+      const rowNumber=Number(address[2]);
+      if(!column||!rowNumber)continue;
+      const row=rowData.get(rowNumber)||[];
+      row[column]=parseXlsxCellValue(attrs,cellMatch[2]||"",sharedStrings);
+      rowData.set(rowNumber,row);
+      rowCount=Math.max(rowCount,rowNumber);
+      maxColumn=Math.max(maxColumn,column);
+    }
+    const dimension=sheetXml.match(/<dimension\b[^>]*\bref=["'][A-Z]+\d+:([A-Z]+)(\d+)["']/i);
+    if(dimension)rowCount=Math.max(rowCount,Number(dimension[2])||0);
+    worksheets.push({
+      name:attrs.name,
+      rowCount,
+      getRow(index){
+        const source=rowData.get(Number(index))||[];
+        const values=new Array(maxColumn+1);
+        values[0]=undefined;
+        for(let column=1;column<=maxColumn;column++)values[column]=source[column]??null;
+        return {
+          values,
+          getCell(column){return {value:source[Number(column)]??null};}
+        };
+      }
+    });
+  }
+  if(!worksheets.length)throw new Error("No se encontraron pestañas de asistencia legibles dentro del XLSX.");
+  return {worksheets,reader:"jszip-xml-fallback"};
+}
+
+function modalityKey(value){
+  const n=norm(value);
+  if(/sabatino|sabado|sabatina|sab/.test(n))return "sabatino";
+  if(/dominical|domingo|dom|dm/.test(n))return "dominical";
+  return "";
+}
+function groupKey(value){
+  let n=norm(value);
+  n=n.replace(/\b(\d{1,2})(?:to|do|ro|mo|er|o)\b/g,"$1");
+  const ordinal={primer:1,primero:1,primera:1,segundo:2,segunda:2,tercer:3,tercero:3,tercera:3,cuarto:4,cuarta:4,quinto:5,quinta:5,sexto:6,sexta:6,septimo:7,septima:7,octavo:8,octava:8,noveno:9,novena:9,decimo:10,decima:10};
+  const words=n.split(" ").filter(Boolean);
+  let semester=words.map(w=>ordinal[w]||(/^\d{1,2}$/.test(w)?Number(w):0)).find(Boolean)||0;
+  let code=words.find(w=>/^(iis|iia|iim)$/.test(w))||"";
+  if(!code&&/\bsistemas?\b/.test(n))code="iis";
+  if(!code&&/\bindustrias?\s+alimentarias?\b/.test(n))code="iia";
+  if(!code&&/\bindustrial\s+y\s+manufactura\b/.test(n))code="iim";
+  if(semester&&code)return String(semester)+code;
+  return words.filter(w=>!["semestre","sem","grupo","de","del","la","el","los","las","sabatino","sabatina","sabado","dominical","domingo","sab","dom","dm"].includes(w)).join("");
+}
+function sheetProfile(sheetName){
+  const words=norm(sheetName).split(" ").filter(Boolean);
+  const modeWord=words[words.length-1]||"";
+  const modality=modeWord==="sab"||modeWord==="sabatino"?"sabatino":
+    modeWord==="dom"||modeWord==="dm"||modeWord==="dominical"?"dominical":"";
+  const groupName=modality?words.slice(0,-1).join(" "):"";
+  return {sheetName,modality,group:groupKey(groupName),groupLabel:groupName.toUpperCase()};
+}
+function numericCount(value){
+  const raw=cellText(value).replace(/,/g,".");
+  if(raw==="")return 0;
+  const n=Number(raw);
+  return Number.isFinite(n)?Math.max(0,n):0;
+}
+const ATTENDANCE_PARTIALS={
+  1:{label:"Primer parcial",startSession:1,endSession:3},
+  2:{label:"Segundo parcial",startSession:4,endSession:7},
+  3:{label:"Tercer parcial",startSession:8,endSession:11}
+};
+function summarizePartialAttendance(statuses,partial,blankIsAbsence){
+  const period=ATTENDANCE_PARTIALS[partial];
+  const selected=statuses.slice(period.startSession-1,period.endSession);
+  const counts={present:0,late:0,absent:0,excused:0};
+  for(const status of selected){
+    if(status==="A")counts.present++;
+    else if(status==="F")counts.absent++;
+    else if(status==="R")counts.late++;
+    else if(status==="J")counts.excused++;
+  }
+  const accounted=counts.present+counts.late+counts.absent+counts.excused;
+  const blankSessions=Math.max(0,selected.length-accounted);
+  const lateConvertedToAbsence=Math.floor(counts.late/3);
+  const denominator=counts.present+counts.late+counts.absent+(blankIsAbsence?blankSessions:0);
+  const attendanceCredit=counts.present+counts.late-lateConvertedToAbsence;
+  const attendancePct=denominator
+    ?Math.round(Math.max(0,attendanceCredit)/denominator*1000)/10
+    :null;
+  return {
+    ...period,...counts,blankSessions,lateConvertedToAbsence,
+    equivalentAbsences:counts.absent+lateConvertedToAbsence+(blankIsAbsence?blankSessions:0),
+    attendanceCredit,eligibleSessions:selected.length,denominator,attendancePct
+  };
+}
+function parseExtraPointsNumber(value){
+  if(value==null)return null;
+  const raw=cellText(value).replace(/,/g,".").trim();
+  if(!raw)return null;
+  const match=raw.match(/^(\d+(?:\.\d+)?)(?:\s*(?:pts?\.?|puntos?))?$/i);
+  if(!match)return null;
+  const amount=Number(match[1]);
+  return Number.isFinite(amount)&&amount>=0?amount:null;
+}
+function readControlExtraPoints(workbook,requestedGroupKey,requestedModality){
+  const control=workbook.worksheets.find(ws=>norm(ws.name).includes("control puntos extra"));
+  const results=new Map();
+  if(!control)return results;
+  let headerRow=0,headers=[];
+  for(let r=1;r<=Math.min(20,control.rowCount);r++){
+    const values=control.getRow(r).values.slice(1).map(cellText);
+    const labels=values.map(norm);
+    if(labels.includes("grupo")&&labels.some(x=>/nombre en asistencia|nombre asistencia|alumno en asistencia/.test(x))&&labels.some(x=>/puntos extra|punto extra/.test(x))){
+      headerRow=r;headers=labels;break;
+    }
+  }
+  if(!headerRow)return results;
+  const groupIndex=headers.findIndex(x=>x==="grupo");
+  const attendanceNameIndex=headers.findIndex(x=>/nombre en asistencia|nombre asistencia|alumno en asistencia/.test(x));
+  const photoNameIndex=headers.findIndex(x=>/nombre en foto|nombre de aportaciones|nombre aportaciones/.test(x));
+  const pointsIndex=headers.findIndex(x=>/puntos extra|punto extra/.test(x));
+  for(let r=headerRow+1;r<=control.rowCount;r++){
+    const row=control.getRow(r);
+    const groupLabel=cellText(row.getCell(groupIndex+1).value).trim();
+    if(!groupLabel)continue;
+    if(groupKey(groupLabel)!==requestedGroupKey||modalityKey(groupLabel)!==requestedModality)continue;
+    const attendanceName=attendanceNameIndex>=0?cellText(row.getCell(attendanceNameIndex+1).value).trim():"";
+    const photoName=photoNameIndex>=0?cellText(row.getCell(photoNameIndex+1).value).trim():"";
+    // La columna "Nombre en asistencia" es la llave prioritaria: ya contiene el nombre cruzado contra la lista.
+    const matchedName=attendanceName||"";
+    if(!matchedName)continue;
+    const points=parseExtraPointsNumber(row.getCell(pointsIndex+1).value);
+    if(points==null)continue;
+    results.set(norm(matchedName),{
+      extraPointsProvided:true,
+      extraPoints:points,
+      extraPointsSource:"Control puntos extra",
+      extraPointsMatchName:matchedName,
+      extraPointsPhotoName:photoName
+    });
+  }
+  return results;
+}
+function parseAttendanceWorksheet(ws,modality="sabatino",selectedPartial=3,blankIsAbsence=false,controlExtraPoints=new Map()){
+  const cutoffSessions=11;
+  let headerRow=0,headers=[];
+  for(let r=1;r<=Math.min(20,ws.rowCount);r++){
+    const values=ws.getRow(r).values.slice(1).map(cellText);
+    const hasName=values.some(v=>/nombre\s+(del\s+)?alumno|nombre\s+del\s+estudiante/i.test(norm(v)));
+    const hasSession=values.some(v=>/^s\d{1,2}$/.test(norm(v)));
+    if(hasName&&hasSession){headerRow=r;headers=values;break;}
+  }
+  if(!headerRow)return {error:"No se encontró una fila de encabezados con Nombre del alumno y sesiones S1-S11."};
+  const normalized=headers.map(norm);
+  const extraPointsIndex=normalized.findIndex(v=>/^(puntos extra|punto extra|puntos adicionales|punto adicional|bono extra)$/.test(v));
+  let nameIndex=normalized.findIndex(v=>v==="nombre del alumno"||v==="nombre alumno"||v==="nombre del estudiante"||v==="nombre estudiante");
+  if(nameIndex<0)nameIndex=normalized.findIndex(v=>v.includes("nombre")&&v.includes("alumno"));
+  if(nameIndex<0)return {error:"No pude identificar la columna Nombre del alumno."};
+  const sessionColumns=new Map();
+  normalized.forEach((value,index)=>{
+    const match=value.match(/^s(\d{1,2})$/);
+    if(match){const number=Number(match[1]);if(number>=1&&number<=cutoffSessions)sessionColumns.set(number,index);}
+  });
+  const missingSessions=Array.from({length:cutoffSessions},(_,i)=>i+1).filter(n=>!sessionColumns.has(n));
+  if(missingSessions.length)return {error:"Faltan columnas de sesión necesarias para los parciales: "+missingSessions.map(n=>"S"+n).join(", ")+". No puedo calcular porcentajes parciales con un resumen global."};
+  const rows=[];
+  for(let r=headerRow+1;r<=ws.rowCount;r++){
+    const row=ws.getRow(r);
+    const name=cellText(row.getCell(nameIndex+1).value).trim();
+    if(!name||/^(total|totales|promedio|grupo)$/i.test(norm(name)))continue;
+    const statuses=Array.from({length:cutoffSessions},(_,i)=>{
+      const raw=cellText(row.getCell(sessionColumns.get(i+1)+1).value).trim().toUpperCase();
+      if(["A","P","PRESENTE","ASISTENCIA"].includes(raw))return "A";
+      if(["F","X","FALTA","AUSENTE"].includes(raw))return "F";
+      if(["R","RETARDO","TARDE"].includes(raw))return "R";
+      if(["J","JUSTIFICADO","JUSTIFICADA"].includes(raw))return "J";
+      return "";
+    });
+    const directExtraPoints=extraPointsIndex>=0?parseExtraPointsNumber(row.getCell(extraPointsIndex+1).value):null;
+    const controlExtra=controlExtraPoints.get(norm(name));
+    const extraPointsData=directExtraPoints!=null
+      ?{extraPointsProvided:true,extraPoints:directExtraPoints,extraPointsSource:"Columna PUNTOS EXTRA"}
+      :controlExtra||{extraPointsProvided:false,extraPoints:null,extraPointsSource:""};
+    const partials={
+      1:summarizePartialAttendance(statuses,1,blankIsAbsence),
+      2:summarizePartialAttendance(statuses,2,blankIsAbsence),
+      3:summarizePartialAttendance(statuses,3,blankIsAbsence)
+    };
+    rows.push({name,sessionStatuses:statuses,partials,...partials[selectedPartial],selectedPartial,...extraPointsData});
+  }
+  const extraRows=rows.filter(x=>x.extraPointsProvided);
+  const extraPointsSummary={
+    withExtra:extraRows.filter(x=>Number(x.extraPoints)>0).length,
+    withoutExtra:extraRows.filter(x=>Number(x.extraPoints)===0).length,
+    notProvided:rows.length-extraRows.length,
+    fromAttendanceColumn:extraRows.filter(x=>x.extraPointsSource==="Columna PUNTOS EXTRA").length,
+    fromControlSheet:extraRows.filter(x=>x.extraPointsSource==="Control puntos extra").length
+  };
+  return {headerRow,mode:"sesiones_por_parcial",cutoffSessions,selectedPartial,rows,extraPointsSummary};
+}
+function reviewRequiredActivitySections(activityContext,documentText){
+ const instructions=[activityContext?.instructions,activityContext?.activities,activityContext?.expectedProduct,activityContext?.documentRequirements].filter(Boolean).join(" ");
+ const doc=norm(documentText);
+ const checks=[];
+ const expectsCase=!!activityContext?.caseAnalysis||/caso de analisis|caso practico|caso de estudio/.test(norm(instructions));
+ const expectsConclusions=!!activityContext?.conclusions||/conclusiones?|reflexion final/.test(norm(instructions));
+ const expectsBibliography=!!activityContext?.bibliography||/bibliografia|referencias|fuentes consultadas/.test(norm(instructions));
+ const expectsComparison=/comparar|comparacion|contrastar|diferencias|semejanzas/.test(norm(instructions));
+ const expectsProposal=/proponer|propuesta|recomend|plan de accion|acciones de mejora|alternativas/.test(norm(instructions));
+ const expectsAnalysis=/analizar|analisis|diagnostico|identificar causas|problematica/.test(norm(instructions));
+ if(expectsCase)checks.push({requirement:"Desarrollo del caso",found:/caso|empresa|organizacion|situacion|problema|contexto/.test(doc),note:"Indicador textual; no determina por sí solo la profundidad del análisis."});
+ if(expectsAnalysis)checks.push({requirement:"Análisis o diagnóstico",found:/analisis|examina|examin|interpreta|diagnost|causas|problema|evalua/.test(doc),note:"Busca señales de análisis; el docente valida profundidad y razonamiento."});
+ if(expectsComparison)checks.push({requirement:"Comparación o contraste",found:/compar|contrast|diferencias|semejanzas|similitudes|ambos modelos/.test(doc),note:"Indicador textual; comprueba que la comparación esté argumentada."});
+ if(expectsProposal)checks.push({requirement:"Propuestas o acciones de mejora",found:/propuest|sugiere|recomiend|plan de accion|acciones|mejora|optimizar|solucion/.test(doc),note:"Indicador textual; revisa viabilidad y justificación de las propuestas."});
+ if(expectsConclusions)checks.push({requirement:"Conclusiones o reflexión",found:/conclusion|reflexion final|para concluir|en sintesis|aprendizajes/.test(doc),note:"Indicador textual; revisa que las conclusiones respondan al objetivo."});
+ if(expectsBibliography)checks.push({requirement:"Bibliografía o referencias",found:/bibliografia|referencias|doi|https?:\/\/|\bet al\b|\b(?:19|20)\d{2}\b/.test(doc),note:"Indicador textual; verifica calidad y formato de las fuentes."});
+ return checks;
+}
+function supportiveCoverage(detectedCoverage){
+ const value=Math.max(0,Math.min(100,Number(detectedCoverage)||0));
+ if(value<=0)return 0;
+ // En modo normal, la evidencia parcial recibe una conversión gradual más favorable.
+ // El nivel detectado permanece separado y sigue activando revisión docente cuando corresponde.
+ return Math.min(100,Math.round((40+value*.6)*10)/10);
+}
+function buildPlagiarismSearchQueries(documentText){
+ const blocked=/nombre del alumno|nombre del estudiante|matricula|matr[ií]cula|grupo|docente|profesor|fecha de entrega|instituto|universidad|bibliografia|referencias|referencias bibliograficas|fuentes consultadas|https?:\/\/|doi\.org/i;
+ const candidates=[];
+ const sentences=String(documentText||"").split(/\n+|(?<=[.!?])\s+/).map(x=>cleanText(x).replace(/^[-*•#\d.)\s]+/,"").trim()).filter(Boolean);
+ for(const sentence of sentences){
+  if(sentence.length<90||sentence.length>420||blocked.test(sentence))continue;
+  const words=sentence.replace(/[“”"'«»]/g,"").split(/\s+/).filter(Boolean);
+  if(words.length<12)continue;
+  const phrase=words.slice(0,16).join(" ");
+  if(phrase.length<75||phrase.length>190)continue;
+  const tokens=phrase.split(/\s+/).map(norm).filter(x=>x.length>3);
+  const distinctive=tokens.filter(x=>x.length>=7).length;
+  if(distinctive<3)continue;
+  candidates.push({phrase,tokens,score:distinctive+new Set(tokens).size*.25});
+ }
+ candidates.sort((a,b)=>b.score-a.score);
+ const selected=[];
+ for(const candidate of candidates){
+  const tooSimilar=selected.some(existing=>{
+   const shared=candidate.tokens.filter(t=>existing.tokens.includes(t)).length;
+   return shared/Math.max(1,Math.min(candidate.tokens.length,existing.tokens.length))>.58;
+  });
+  if(!tooSimilar)selected.push(candidate);
+  if(selected.length>=4)break;
+ }
+ return selected.map((item,index)=>{
+  const query='"'+item.phrase+'"';
+  return {
+   id:index+1,excerpt:item.phrase,query,
+   googleUrl:"https://www.google.com/search?q="+encodeURIComponent(query),
+   bingUrl:"https://www.bing.com/search?q="+encodeURIComponent(query)
+  };
+ });
+}
+
+function evaluateWorkLocally({text,student,rubric,penalties,selections,lateDays,attendancePct,classActivitiesPct,bonusPoints,gradingMode,activityContext,fileName}){
+ const cleanWork=String(text||"").trim();
+ if(cleanWork.length<30)throw new Error("No pude extraer suficiente texto. Si el archivo es escaneado, revisa su calidad.");
+ if(!Array.isArray(rubric)||!rubric.length)throw new Error("Configura una rúbrica antes de evaluar.");
+ const mode=gradingMode==="duro"?"duro":"normal";
+ const context=activityContext&&typeof activityContext==="object"&&!Array.isArray(activityContext)?activityContext:{};
+ const selectedPenalties=Array.isArray(penalties)?penalties:[];
+ const selected=Array.isArray(selections)?selections:[];
+ const late=Math.max(0,Math.min(365,Number(lateDays)||0));
+ const attendance=attendancePct===""||attendancePct==null?null:Math.max(0,Math.min(100,Number(attendancePct)));
+ const classPct=classActivitiesPct===""||classActivitiesPct==null?null:Math.max(0,Math.min(100,Number(classActivitiesPct)));
+ const weights={rubric:50,attendance:20,classActivities:30};
+ const sourceRubricTotal=Math.round(rubric.reduce((a,c)=>a+(Number(c.originalPoints??c.points)||0),0)*100)/100;
+ const scores=rubric.map(c=>{
+  const score=scoreCriterion(c,cleanWork,context);
+  const maxPoints=Number(c.points)||0;
+  const originalMaxPoints=Number(c.originalPoints??c.points)||0;
+  const detectedCoverage=score.coverage;
+  const appliedCoverage=mode==="normal"?supportiveCoverage(detectedCoverage):detectedCoverage;
+  score.points=Math.round(maxPoints*appliedCoverage/100*10)/10;
+  const originalEarnedPoints=maxPoints>0?Math.round((score.points/maxPoints*originalMaxPoints)*100)/100:0;
+  return {
+   id:c.id,name:c.name,maxPoints,points:score.points,originalMaxPoints,originalEarnedPoints,
+   detectedCoverage,appliedCoverage,gradingMode:mode,
+   evidence:score.apaReferenceCredit?"Apartado de referencias o bibliografía presente; criterio APA reconocido como cumplido.":score.matched.length?"Conceptos relacionados: "+score.matched.join(", ")+". Nivel: "+score.evidenceLevel+".":"No se detectó coincidencia suficiente; requiere revisión docente.",
+   evidenceExcerpt:score.evidenceExcerpt,comment:score.comment,
+   coverage:score.coverage,coreCoverage:score.coreCoverage,detailCoverage:score.detailCoverage,
+   apaReferenceCredit:score.apaReferenceCredit,structureLabel:score.structureLabel,evidenceLevel:score.evidenceLevel,
+   provisionalCredit:score.provisionalCredit
+  };
+ });
+ const raw=Math.round(scores.reduce((a,c)=>a+c.points,0)*10)/10;
+ const originalRaw=Math.round(scores.reduce((a,c)=>a+(Number(c.originalEarnedPoints)||0),0)*100)/100;
+ const invalidatingPenalties=selectedPenalties.filter(p=>p.approved&&p.mode==="invalidante"&&selected.some(x=>String(x.id)===String(p.id)));
+ const applied=[],manualReview=[];
+ if(invalidatingPenalties.length)invalidatingPenalties.forEach(p=>manualReview.push("EVIDENCIA INVALIDADA: "+p.name+". El docente confirmó esta causa; el componente de rúbrica de esta actividad queda en 0/100."));
+ scores.filter(x=>x.provisionalCredit).forEach(x=>manualReview.push("REVISIÓN DOCENTE REQUERIDA: "+x.name+" recibió 50% provisional porque el documento tiene desarrollo, pero el motor no encontró una señal clara para este criterio. Comprueba el contenido antes de cerrar la nota."));
+ scores.filter(x=>!x.provisionalCredit&&x.coverage<60).forEach(x=>manualReview.push("REVISIÓN DOCENTE RECOMENDADA: "+x.name+" quedó por debajo de 60% de evidencia detectada. Revisa el fragmento del alumno antes de aceptar la puntuación; una coincidencia baja no demuestra por sí misma que el contenido esté ausente."));
+ for(const p of selectedPenalties.filter(p=>p.approved&&p.mode!=="invalidante")){
+  const sel=selected.find(x=>String(x.id)===String(p.id));
+  if(!sel)continue;
+  if(p.mode==="manual"){manualReview.push("La regla '"+p.name+"' requiere decisión manual del docente y no se convierte automáticamente en puntos.");continue;}
+  let multiplier=1;
+  if(p.mode==="por_dia")multiplier=late;
+  else if(p.mode==="por_evento")multiplier=Math.max(0,Number(sel.count)||0);
+  if(multiplier>0)applied.push({
+   id:p.id,name:p.name,
+   originalDeduction:Math.round((Number(p.originalAmount)||0)*multiplier*100)/100,
+   internalDeduction:Math.round((Number(p.amount)||0)*multiplier*100)/100,
+   originalRubricTotal:sourceRubricTotal,
+   deduction:Math.round((Number(p.amount)||0)*multiplier*10)/10,
+   reason:p.trigger
+  });
+ }
+ const deductions=Math.round(applied.reduce((a,p)=>a+p.deduction,0)*10)/10;
+ const originalDeductions=Math.round(applied.reduce((a,p)=>a+(Number(p.originalDeduction)||0),0)*100)/100;
+ const disqualified=invalidatingPenalties.length>0;
+ const adjusted=disqualified?0:Math.max(0,Math.round((raw-deductions)*10)/10);
+ const adjustedOriginal=disqualified?0:Math.max(0,Math.round((originalRaw-originalDeductions)*100)/100);
+ const activeMissing=[];
+ if(weights.attendance>0&&attendance==null)activeMissing.push("asistencia");
+ if(weights.classActivities>0&&classPct==null)activeMissing.push("actividades de clase");
+ const weightedComponents={
+  rubric:Math.round(adjusted*weights.rubric/100*10)/10,
+  attendance:Math.round((attendance??0)*weights.attendance/100*10)/10,
+  classActivities:Math.round((classPct??0)*weights.classActivities/100*10)/10
+ };
+ const finalScore=activeMissing.length?null:Math.round((weightedComponents.rubric+weightedComponents.attendance+weightedComponents.classActivities)*10)/10;
+ const baseGrade10=finalScore==null?null:Math.round(finalScore/10*100)/100;
+ const bonus=Math.max(0,Math.min(10,Number(bonusPoints)||0));
+ const finalGrade10=baseGrade10==null?null:Math.min(10,Math.round((baseGrade10+bonus)*100)/100);
+ const bonusApplied=baseGrade10==null?0:Math.round((finalGrade10-baseGrade10)*100)/100;
+ const weak=scores.filter(x=>x.maxPoints>0&&(x.detectedCoverage??x.coverage)<60).sort((a,b)=>(a.detectedCoverage??a.coverage)-(b.detectedCoverage??b.coverage));
+ const words=cleanWork.split(/\s+/).filter(Boolean).length;
+ const feedback=(disqualified?"EVIDENCIA INVALIDADA: "+invalidatingPenalties.map(p=>p.name).join(", ")+". La calificación del componente de rúbrica para esta actividad es 0/100. ":"")+"La revisión reconoció conceptos equivalentes, términos relacionados y señales de estructura para "+scores.filter(x=>x.points>0).length+" de "+scores.length+" criterios. "+(weak.length?"Conviene revisar con más detalle: "+weak.slice(0,3).map(x=>x.name).join(", ")+". ":"")+"La puntuación es una sugerencia preliminar: el motor local reconoce evidencia textual y estructura, pero no puede sustituir el juicio docente sobre profundidad, exactitud o calidad del razonamiento.";
+ return {
+  student,fileName,criterionScores:scores,sourceRubricTotal,
+  rawActivityScore:raw,originalRawActivityScore:originalRaw,totalPossible:rubric.reduce((a,c)=>a+(Number(c.points)||0),0),
+  totalPossibleOriginal:sourceRubricTotal,penaltiesApplied:applied,totalDeductions:deductions,totalDeductionsOriginal:originalDeductions,
+  adjustedActivityScore:adjusted,adjustedOriginalActivityScore:adjustedOriginal,
+  disqualified,disqualificationReasons:invalidatingPenalties.map(p=>p.name),attendancePct:attendance,classActivitiesPct:classPct,
+  weights,weightedComponents,finalScore,baseGrade10,bonusPoints:bonus,bonusApplied,finalGrade10,missingComponents:activeMissing,documentWordCount:words,feedback,
+  gradingMode:mode,gradingModeLabel:mode==="duro"?"Modo duro":"Modo normal",
+  activityContextSnapshot:Object.fromEntries(Object.entries(context).filter(([key,value])=>key!=="sourceText"&&typeof value==="string"&&value.trim())),
+  assignmentChecks:reviewRequiredActivitySections(context,cleanWork),
+  needsTeacherReview:scores.some(x=>x.provisionalCredit||x.coverage<60)||manualReview.length>0,
+  scoringMethod:"SEMANTIC-EQUIVALENCE-SUPPORTIVE-NORMAL-AND-HARD-V3",
+  strengths:["La revisión considera equivalencias conceptuales, variaciones de palabras, descripción del criterio y señales estructurales."],
+  improvements:manualReview,
+  teacherReview:["La puntuación ya no exige repetir literalmente los términos de la rúbrica; reconoce sinónimos, variantes y conceptos equivalentes.","Los indicadores de estructura ayudan a localizar apartados; el docente debe comprobar profundidad, exactitud y calidad argumentativa.","Las verificaciones de caso, conclusiones y bibliografía son indicadores de presencia, no descuentos automáticos."].concat(manualReview),
+  disclaimer:"Resultado preliminar local con reconocimiento flexible de conceptos y evidencia. No es comprensión semántica humana ni una decisión automática definitiva; requiere revisión docente."
+ };
+}
+
 async function analyzeActivity(source){
  const f=source==="file"?$("activityFile").files[0]:null;
  const pasted=source==="text"?$("rubricText").value.trim():"";
@@ -1342,21 +1899,49 @@ $("saveActivity").onclick=()=>{
 };
 $("readAttendance").onclick=async()=>{
  const f=$("attendanceFile").files[0];if(!f)return alert("Selecciona un Excel .xlsx.");
- const group=$("group").value.trim(),modality=$("modality").value;
+ const group=$("group").value.trim(),modality=modalityKey($("modality").value);
  if(!group)return alert("Primero selecciona el grupo en Actividad. Ejemplo: 4 IIS.");
  if(!modality)return alert("Primero selecciona Sabatino o Dominical en Actividad.");
+ const requestedKey=groupKey(group);
+ if(!requestedKey)return alert("No pude identificar el grupo. Usa la clave NEMAX, por ejemplo 4 IIS.");
  db.activity.group=group;db.activity.modality=modality;
  const selectedPartial=Number($("partial").value||3);db.activity.partial=selectedPartial;
- const d=new FormData();d.append("file",f);d.append("group",group);d.append("modality",modality);d.append("partial",String(selectedPartial));d.append("blankIsAbsence",String($("blankIsAbsence").checked));
- $("attendanceStatus").textContent="Buscando la pestaña correspondiente a "+group+" · "+(modality==="sabatino"?"Sabatino":"Dominical")+"...";
+ $("attendanceStatus").textContent="Leyendo el Excel localmente en este navegador...";
  $("readAttendance").disabled=true;
  try{
-  const r=await apiFetch("/api/attendance-import",{method:"POST",body:d}),j=await r.json();if(!r.ok)throw Error(j.error);
-  parsedAttendance=j;$("attendanceInfo").textContent=j.fileName+" · Grupo: "+j.group+" · Modalidad: "+j.modalityLabel+" · "+j.partialLabel+" · S"+j.partialStartSession+"–S"+j.partialEndSession+" · corte general S1–S11 · "+j.studentCount+" alumnos. Se ignoran S12–S16."+attendanceExtraSummaryText(j.extraPointsSummary);
+  const workbook=await loadAttendanceWorkbookWithJSZip(await f.arrayBuffer());
+  const profiles=workbook.worksheets.map(ws=>sheetProfile(ws.name)).filter(p=>p.group&&p.modality);
+  const candidates=workbook.worksheets.filter(ws=>{
+   const profile=sheetProfile(ws.name);
+   return profile.group===requestedKey&&profile.modality===modality&&ws.rowCount>0;
+  });
+  if(candidates.length!==1){
+   const available=profiles.filter(p=>p.modality===modality).map(p=>p.groupLabel+" ("+p.sheetName+")");
+   const groups=[...new Set(available)];
+   throw new Error((candidates.length?"Encontré más de una pestaña para el mismo grupo y modalidad.":"No encontré una pestaña que coincida con el grupo y modalidad seleccionados.")+" Seleccionaste "+group+" · "+(modality==="sabatino"?"Sabatino":"Dominical")+". Grupos disponibles en esta modalidad: "+(groups.join(", ")||"ninguno detectado")+".");
+  }
+  const ws=candidates[0],blankIsAbsence=$("blankIsAbsence").checked;
+  const controlExtraPoints=readControlExtraPoints(workbook,requestedKey,modality);
+  const parsed=parseAttendanceWorksheet(ws,modality,selectedPartial,blankIsAbsence,controlExtraPoints);
+  if(parsed.error)throw new Error("La pestaña "+ws.name+" coincide con el grupo, pero "+parsed.error);
+  if(!parsed.rows.length)throw new Error("Encontré la pestaña "+ws.name+", pero no detecté alumnos con nombre.");
+  const j={
+   fileName:f.name,sheetName:ws.name,group,groupKey:requestedKey,modality,
+   modalityLabel:modality==="sabatino"?"Sabatino":"Dominical",
+   cutoffDate:"S11",cutoffLabel:"sesión 11",cutoffSessions:parsed.cutoffSessions,
+   partial:parsed.selectedPartial,partialLabel:ATTENDANCE_PARTIALS[selectedPartial].label,
+   partialStartSession:ATTENDANCE_PARTIALS[selectedPartial].startSession,
+   partialEndSession:ATTENDANCE_PARTIALS[selectedPartial].endSession,
+   blankIsAbsence,headerRow:parsed.headerRow,mode:parsed.mode,
+   studentCount:parsed.rows.length,extraPointsSummary:parsed.extraPointsSummary,rows:parsed.rows
+  };
+  parsedAttendance=j;
+  $("attendanceInfo").textContent=j.fileName+" · Grupo: "+j.group+" · Modalidad: "+j.modalityLabel+" · "+j.partialLabel+" · S"+j.partialStartSession+"–S"+j.partialEndSession+" · corte general S1–S11 · "+j.studentCount+" alumnos. Se ignoran S12–S16."+attendanceExtraSummaryText(j.extraPointsSummary);
   $("attendanceRows").innerHTML=j.rows.map(x=>attendancePreviewRowHtml(x,j.partial)).join("");
-  $("importAttendance").disabled=false;$("attendanceStatus").textContent="Encontré "+j.rows.length+" alumnos. Porcentaje del "+j.partialLabel+" calculado únicamente con S"+j.partialStartSession+"–S"+j.partialEndSession+"."+attendanceExtraSummaryText(j.extraPointsSummary);
- }catch(e){$("attendanceStatus").textContent=e.message;parsedAttendance=null}
- finally{$("readAttendance").disabled=false}
+  $("importAttendance").disabled=false;
+  $("attendanceStatus").textContent="Encontré "+j.rows.length+" alumnos. Porcentaje del "+j.partialLabel+" calculado únicamente con S"+j.partialStartSession+"–S"+j.partialEndSession+"."+attendanceExtraSummaryText(j.extraPointsSummary);
+ }catch(e){$("attendanceStatus").textContent=e.message;parsedAttendance=null;}
+ finally{$("readAttendance").disabled=false;}
 };
 $("importAttendance").onclick=()=>{
  if(!parsedAttendance)return;
@@ -1424,38 +2009,30 @@ function updateActivityFileType(){
 $("activityFile").addEventListener("change",updateActivityFileType);
 function guess(name){const n=norm(name.replace(/\.[^.]+$/,""));return activeStudents().find(s=>n.includes(norm(s.name))||norm(s.name).includes(n))?.id||""}
 async function identifyUploadedFile(item){
- item.identifying=true;item.identificationStatus="Leyendo el nombre dentro del documento...";
+ item.identifying=true;item.identificationStatus="Leyendo el nombre dentro del documento en este navegador...";
  drawFiles();
  try{
-  const d=new FormData();d.append("file",item.file);
-  d.append("students",JSON.stringify(activeStudents().map(s=>({id:s.id,name:s.name}))));
-  const response=await apiFetch("/api/identify-student",{method:"POST",body:d});
-  const result=await response.json();
-  if(!response.ok)throw Error(result.error||"No se pudo leer el nombre.");
-  item.detectedName=result.detectedName||"";
-  item.detectedLabel=result.detectedLabel||"";
-  item.identificationMethod=result.method||"";
+  const fullText=(await extractTextInBrowser(item.file)).trim();
+  if(fullText.length<10)throw new Error("No pude extraer suficiente texto del archivo.");
+  const firstPart=fullText.slice(0,16000);
+  const identity=extractStudentIdentity(firstPart);
+  const result=identifyStudentMatch(identity,firstPart,activeStudents().map(s=>({id:s.id,name:s.name})));
+  item.detectedName=identity.name||"";
+  item.detectedLabel=identity.label||"";
+  item.identificationMethod=identity.method||"";
   item.identificationCandidates=result.candidates||[];
-  item.identityExcerpt=result.excerpt||"";
+  item.identityExcerpt=identity.excerpt||"";
   item.matchConfidence=result.match?.confidence??0;
   item.matchedStudentName=result.match?.name||"";
   if(result.match&&result.match.confidence>=.78){
-   item.studentId=result.match.studentId;
-   item.assignedByDocument=true;
+   item.studentId=result.match.studentId;item.assignedByDocument=true;
    item.identificationStatus="Coincidencia encontrada en la lista del grupo.";
   }else if(item.detectedName){
-   item.studentId="";
-   item.assignedByDocument=false;
+   item.studentId="";item.assignedByDocument=false;
    item.identificationStatus="Nombre leído; confirma el alumno en la lista.";
-  }else{
-   item.identificationStatus="No encontré un nombre identificable en la primera parte del documento.";
-  }
- }catch(error){
-  item.identificationError=error.message;
-  item.identificationStatus=error.message;
- }
- item.identifying=false;
- drawFiles();
+  }else item.identificationStatus="No encontré un nombre identificable en la primera parte del documento.";
+ }catch(error){item.identificationError=error.message;item.identificationStatus=error.message;}
+ item.identifying=false;drawFiles();
 }
 $("workFiles").onchange=async e=>{
  const incoming=[...e.target.files];
@@ -1501,9 +2078,12 @@ function drawFiles(){
   if(!confirm("AULA preparará hasta 4 frases para buscar coincidencias. Solo se enviará al buscador la frase que abras en Google o Bing; no se envía el archivo completo. ¿Continuar?"))return;
   button.disabled=true;button.textContent="Preparando fragmentos...";
   try{
-   const data=new FormData();data.append("file",item.file);
-   const response=await apiFetch("/api/plagiarism-search",{method:"POST",body:data});
-   const result=await response.json();if(!response.ok)throw Error(result.error||"No se pudieron preparar las búsquedas.");
+   const extracted=(await extractTextInBrowser(item.file)).trim();
+   if(extracted.length<30)throw new Error("No se pudo extraer suficiente texto.");
+   const result={
+    queries:buildPlagiarismSearchQueries(extracted),
+    note:"AULA preparó búsquedas de frases textuales. Los enlaces abren Google y Bing; el docente debe revisar cada resultado, su contexto y sus citas. Una coincidencia no confirma plagio."
+   };
    target.innerHTML=(result.queries||[]).map(q=>'<div class="line"><b>Fragmento '+q.id+'</b><p>'+esc(q.excerpt)+'</p><a href="'+esc(q.googleUrl)+'" target="_blank" rel="noopener noreferrer">Buscar frase exacta en Google</a> · <a href="'+esc(q.bingUrl)+'" target="_blank" rel="noopener noreferrer">Buscar en Bing</a></div>').join("")||'<p class="muted">No encontré frases suficientemente distintivas para preparar búsquedas. Puedes revisar el documento manualmente.</p>';
    target.innerHTML+='<p class="notice">'+esc(result.note)+' La revisión no consulta repositorios privados de alumnos ni sustituye un reporte institucional de similitud.</p>';
    button.textContent="Búsquedas preparadas";
@@ -1513,10 +2093,23 @@ function drawFiles(){
 }
 $("clearFiles").onclick=()=>{files=[];drawFiles()};
 async function evalOne(x){
- const student=db.students.find(y=>y.id===x.studentId);if(!student)throw Error("Asigna "+x.file.name+" a un alumno.");
+ const student=db.students.find(y=>y.id===x.studentId);
+ if(!student)throw Error("Asigna "+x.file.name+" a un alumno.");
  const w=readWeights();if(!weightsAreValid(w))throw Error("Las ponderaciones deben sumar 100%.");
- const d=new FormData();d.append("file",x.file);d.append("student",student.name);d.append("rubric",JSON.stringify(db.activity.rubric));d.append("penalties",JSON.stringify(db.activity.penalties.filter(p=>p.approved)));d.append("activityContext",JSON.stringify(db.activity.context||{}));d.append("penaltySelections",JSON.stringify(x.penaltySelections||[]));d.append("lateDays",x.lateDays);d.append("rubricWeight",w.rubric);d.append("attendanceWeight",w.attendance);d.append("classActivitiesWeight",w.classActivities);d.append("attendancePct",partialAttendance(student)?.attendancePct??"");d.append("partial",String(db.activity.partial||3));d.append("classActivitiesPct",student.classActivitiesPct??"");d.append("bonusPoints",student.extraPointEnabled?student.extraPointValue??1:0);d.append("gradingMode",currentGradingMode());
- const r=await apiFetch("/api/evaluate",{method:"POST",body:d}),j=await r.json();if(!r.ok)throw Error(j.error);const partial=Number(db.activity.partial||3),calendar=attendanceCalendarValues();setPartialResult(student.id,partial,{...j,studentId:student.id,partial,academicYear:calendar.year,cuatrimestre:calendar.cuatrimestre});student.workName=x.file.name;
+ const text=(await extractTextInBrowser(x.file)).trim();
+ const j=evaluateWorkLocally({
+  text,student:student.name,rubric:db.activity.rubric,
+  penalties:db.activity.penalties.filter(p=>p.approved),
+  selections:x.penaltySelections||[],lateDays:x.lateDays,
+  attendancePct:partialAttendance(student)?.attendancePct??null,
+  classActivitiesPct:student.classActivitiesPct??null,
+  bonusPoints:student.extraPointEnabled?student.extraPointValue??1:0,
+  gradingMode:currentGradingMode(),activityContext:db.activity.context||{},
+  fileName:x.file.name
+ });
+ const partial=Number(db.activity.partial||3),calendar=attendanceCalendarValues();
+ setPartialResult(student.id,partial,{...j,studentId:student.id,partial,academicYear:calendar.year,cuatrimestre:calendar.cuatrimestre});
+ student.workName=x.file.name;
 }
 $("evaluateBatch").onclick=async()=>{
  if(!db.activity.rubric.length)return alert("Primero lee y configura la rúbrica.");
