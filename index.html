@@ -169,11 +169,6 @@ details{margin-top:10px}.result{background:#f7f9fc;border-left:4px solid var(--b
 </section>
 </main>
 <script>
-const IS_GITHUB_PAGES=window.location.hostname==="angelmaltos03-alt.github.io";
-const API_BASE_URL=IS_GITHUB_PAGES?"https://aula-inteligente-sjls.onrender.com":"";
-async function apiFetch(path,options={}){
- return fetch(API_BASE_URL+path,options);
-}
 const FIXED_WEIGHTS=Object.freeze({rubric:50,attendance:20,classActivities:30});
 const fresh=()=>({activity:{title:"",summary:"",deliverables:[],rubric:[],penalties:[],teacherNotes:"",subject:"",group:"",modality:"",partial:3},students:[],attendance:{},manualAttendancePeriods:{},attendanceCalendar:{year:new Date().getFullYear(),cuatrimestre:Math.floor(new Date().getMonth()/4)+1},gradingModes:{},rubricWeight:50,attendanceWeight:20,classActivitiesWeight:30,results:{}});
 let db=fresh();
@@ -613,10 +608,27 @@ async function extractTextInBrowser(file){
  if(ext==="txt"||ext==="md")return (await file.text()).trim();
  if(ext==="docx"){
   const mammoth=await loadBrowserLibrary("mammoth","https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js");
-  const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
-  const text=String(result.value||"").trim();
-  if(text.length>=10)return text;
-  throw new Error("El Word no contiene texto reconocible. Convierte el documento a PDF o revisa que no sea solo una imagen.");
+  const result=await const buffer=await file.arrayBuffer();
+  const result=await mammoth.extractRawText({arrayBuffer:buffer});
+  const documentText=String(result.value||"").trim();
+  const JSZip=await browserZip();
+  const zip=await JSZip.loadAsync(buffer);
+  const media=Object.keys(zip.files).filter(n=>/^word\/media\//i.test(n)&&!zip.files[n].dir&&/\.(png|jpe?g|webp|tiff?)$/i.test(n)).slice(0,20);
+  const imageTexts=[];
+  if(media.length){
+   const worker=await browserOcr();
+   for(let i=0;i<media.length;i++){
+    try{
+     const bytes=await zip.files[media[i]].async("uint8array");
+     const result=await worker.recognize(new Blob([bytes]));
+     const recognized=String(result.data?.text||"").trim();
+     if(recognized.length>=4)imageTexts.push("IMAGEN INSERTADA "+(i+1)+"\n"+recognized);
+    }catch(error){console.warn("No se pudo leer una imagen insertada en Word:",media[i],error);}
+   }
+  }
+  const merged=[documentText,imageTexts.length?"TEXTO RECONOCIDO EN IMÁGENES INSERTADAS\n"+imageTexts.join("\n\n"):""].filter(Boolean).join("\n\n").trim();
+  if(merged.length>=10)return merged;
+  throw new Error("El Word no contiene texto reconocible. Revisa que no sea un archivo vacío o una imagen ilegible.");
  }
  if(ext==="pptx"){
   const JSZip=await browserZip();
