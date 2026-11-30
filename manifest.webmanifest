@@ -1,0 +1,23 @@
+{
+  "name": "AULA INTELIGENTE",
+  "short_name": "AULA",
+  "description": "Evaluación docente con reglas transparentes",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#f4f6fb",
+  "theme_color": "#111c34",
+  "icons": [
+    {
+      "src": "./app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
