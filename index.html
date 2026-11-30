@@ -1298,7 +1298,7 @@ async function analyzeActivity(source){
   $("activityTitle").value=db.activity.title;
   $("activitySummary").value=db.activity.summary;
   $("deliverables").value=db.activity.deliverables.join("\n");
-  const readerBuild=j.parserVersion||"LECTOR ANTERIOR: falta actualizar server.js";
+  const readerBuild=j.parserVersion||"Motor local en navegador";
   const diag=j.rubricDiagnostics?"Diagnóstico rúbrica: encabezado "+(j.rubricDiagnostics.headingFound?"detectado":"no detectado")+", columnas "+(j.rubricDiagnostics.columnLabelsFound?"detectadas":"no reconocidas")+", criterios "+j.rubricDiagnostics.extractedCriteria+".":"";
   const rubricStatus=j.rubric?.length
     ?"RÚBRICA EXTRAÍDA AUTOMÁTICAMENTE: "+j.rubric.length+" criterios, "+Number(j.sourceRubricTotal||0)+" puntos originales."
@@ -1316,8 +1316,6 @@ async function analyzeActivity(source){
   $("analysisNotes").hidden=!$("analysisNotes").textContent;
   drawRubric();drawPenalties();save();
   status.textContent="Lector "+(j.parserVersion||"anterior")+": "+(j.rubric?.length||0)+" criterios / "+(j.penalties?.length||0)+" penalizaciones extraídos. Rúbrica: "+(j.rubric?.length?Number(j.sourceRubricTotal||0)+" puntos":"NO DETECTADA")+". Penalizaciones: "+(j.penalties?.length?j.penalties.length+" detectadas":"NO DETECTADAS")+".";
- }catch(e){status.textContent="Error: "+e.message}
- finally{button.disabled=false}
  }catch(e){status.textContent="Error: "+e.message}
  finally{button.disabled=false}
 }
