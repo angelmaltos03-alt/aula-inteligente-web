@@ -527,7 +527,7 @@ $("attendanceFile").addEventListener("change",()=>{
 });
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function tab(id){document.querySelectorAll(".tab,.panel").forEach(x=>x.classList.remove("active"));document.querySelector('[data-tab="'+id+'"]').classList.add("active");$(id).classList.add("active");refresh()}
-function health(){$("apiStatus").textContent="Lectura y rúbricas locales · sin Render";}
+function health(){$("apiStatus").textContent="Procesamiento local en navegador · sin Render";}
 function normalizeRubricScale(){
  const items=db.activity.rubric||[];
  const sourceTotal=items.reduce((a,x)=>a+(Number(x.originalPoints??x.points)||0),0);
@@ -601,6 +601,25 @@ async function browserOcr(){
  if(!window.__aulaOcrWorker)window.__aulaOcrWorker=await T.createWorker("spa+eng");
  return window.__aulaOcrWorker;
 }
+async function recognizeBrowserImage(source,extension=""){
+ const worker=await browserOcr();
+ const ext=String(extension||"").toLowerCase();
+ if(ext==="tif"||ext==="tiff"){
+  const UTIF=await loadBrowserLibrary("UTIF","https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js");
+  const buffer=source instanceof ArrayBuffer?source:source.buffer.slice(source.byteOffset,source.byteOffset+source.byteLength);
+  const ifds=UTIF.decode(buffer);
+  if(!ifds?.length)throw new Error("El TIFF no contiene una imagen legible.");
+  UTIF.decodeImage(buffer,ifds[0]);
+  const rgba=UTIF.toRGBA8(ifds[0]),canvas=document.createElement("canvas");
+  canvas.width=ifds[0].width;canvas.height=ifds[0].height;
+  const ctx=canvas.getContext("2d"),image=ctx.createImageData(canvas.width,canvas.height);
+  image.data.set(rgba);ctx.putImageData(image,0,0);
+  const result=await worker.recognize(canvas);
+  return String(result.data?.text||"").trim();
+ }
+ const result=await worker.recognize(source);
+ return String(result.data?.text||"").trim();
+}
 async function extractTextInBrowser(file){
  if(!file)throw new Error("No se seleccionó ningún archivo.");
  if(file.size>20*1024*1024)throw new Error("El archivo supera el límite de 20 MB.");
@@ -620,8 +639,8 @@ async function extractTextInBrowser(file){
    for(let i=0;i<media.length;i++){
     try{
      const bytes=await zip.files[media[i]].async("uint8array");
-     const result=await worker.recognize(new Blob([bytes]));
-     const recognized=String(result.data?.text||"").trim();
+     const extension=(media[i].split(".").pop()||"").toLowerCase();
+     const recognized=await recognizeBrowserImage(new Uint8Array(bytes),extension);
      if(recognized.length>=4)imageTexts.push("IMAGEN INSERTADA "+(i+1)+"\n"+recognized);
     }catch(error){console.warn("No se pudo leer una imagen insertada en Word:",media[i],error);}
    }
@@ -670,9 +689,8 @@ async function extractTextInBrowser(file){
   if(ocrText.length<10)throw new Error("El PDF no contiene texto reconocible. Comprueba la calidad del escaneo.");
   return ocrText;
  }
- if(["png","jpg","jpeg","webp","bmp"].includes(ext)){
-  const worker=await browserOcr(),result=await worker.recognize(file);
-  const text=String(result.data?.text||"").trim();
+ if(["png","jpg","jpeg","webp","bmp","tif","tiff"].includes(ext)){
+  const text=await recognizeBrowserImage(["tif","tiff"].includes(ext)?await file.arrayBuffer():file,ext);
   if(text.length<5)throw new Error("No se pudo reconocer texto en la imagen.");
   return text;
  }
