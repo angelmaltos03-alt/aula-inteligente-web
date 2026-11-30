@@ -54,3 +54,10 @@ La versión incluye seis módulos complementarios, todos conectados con el model
 - **Banco de evidencias:** permite guardar ejemplos etiquetados por el docente, exportarlos/importarlos en JSON y utilizarlos como referencias de calibración para criterios con el mismo nombre.
 
 Los alumnos, documentos, intentos de examen y el banco importado permanecen en memoria durante la sesión. Exporta los resultados o el banco antes de cerrar o recargar la página. La anonimización del banco es básica y debe revisarse antes de compartir un respaldo.
+
+
+## Interfaz y formato NEMAX
+
+La navegación principal se presenta en una barra lateral vertical (menú compacto en pantallas estrechas). El generador de actividades crea una vista previa imprimible basada en el formato **Rúbrica específica de actividad NEMAX** recibido del Instituto Universitario del Norte: datos docentes/académicos, objetivos, habilidades, entrega, instrucciones, tabla No./Concepto/Criterios/Puntuación (Valor/Obtiene) con total de 50 puntos, observaciones y firma docente. También muestra el encuadre 50/20/30 indicado en la segunda página de la plantilla. La impresión permite guardar como PDF desde el navegador.
+
+El diseño del modo examen queda pendiente de incorporar el formato institucional que proporcione el docente.
