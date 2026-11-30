@@ -30,6 +30,7 @@ jobs:
           cp index.html _site/index.html
           cp ai-worker.js _site/ai-worker.js
           cp features.js _site/features.js
+          cp syllabus.js _site/syllabus.js
           touch _site/.nojekyll
       - name: Cargar artefacto
         uses: actions/upload-pages-artifact@v3
