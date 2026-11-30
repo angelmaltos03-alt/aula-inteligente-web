@@ -1399,6 +1399,17 @@ function identifyStudentMatch(identity,text,students){
   const accepted=best&&best.confidence>=.78&&!ambiguous?best:null;
   return {match:accepted,ambiguous,candidates:ranked.filter(x=>x.confidence>=.4).slice(0,3)};
 }
+function cellText(v){
+ if(v==null)return "";
+ if(v instanceof Date)return v.toISOString().slice(0,10);
+ if(typeof v==="object"){
+  if(v.text)return String(v.text);
+  if(Array.isArray(v.richText))return v.richText.map(x=>x.text||"").join("");
+  if(v.result!=null)return String(v.result);
+  return "";
+ }
+ return String(v).trim();
+}
 function decodeXlsxXmlText(value){
   return String(value||"")
     .replace(/&#x([0-9a-f]+);/gi,(_,hex)=>{try{return String.fromCodePoint(parseInt(hex,16));}catch{return "";}})
