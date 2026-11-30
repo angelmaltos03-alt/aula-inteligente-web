@@ -40,3 +40,17 @@ El repositorio contiene la interfaz pública. No subas listas reales de alumnos,
 ## Evaluación local con modelo abierto
 
 AULA ofrece Qwen3.5 mediante WebLLM/WebGPU para evaluar criterios con evidencia textual verificada, sin API de pago. La primera descarga del modelo puede requerir varios GB y un navegador compatible. La falta de bibliografía no se etiqueta automáticamente como plagio; se muestra como incidencia de citación para revisión docente.
+
+
+## Herramientas académicas añadidas
+
+La versión incluye seis módulos complementarios, todos conectados con el modelo Qwen3.5 ejecutado en el navegador:
+
+- **Comparador de similitud:** compara las entregas asignadas mediante secuencias de texto compartidas y muestra los fragmentos coincidentes. Una coincidencia es una alerta de revisión, no una declaración automática de plagio.
+- **Evidencia verificable:** conserva la cita textual exacta y el bloque de origen utilizado para cada criterio de evaluación.
+- **Tutor IA individual:** usa la actividad, la retroalimentación y el trabajo del alumno para explicar conceptos y proponer ejercicios.
+- **Generador de actividades:** crea instrucciones, productos y una rúbrica de 4 a 6 criterios con 50 puntos originales.
+- **Modo examen:** genera versiones A/B, mezcla reactivos y opciones y califica automáticamente preguntas objetivas.
+- **Banco de evidencias:** permite guardar ejemplos etiquetados por el docente, exportarlos/importarlos en JSON y utilizarlos como referencias de calibración para criterios con el mismo nombre.
+
+Los alumnos, documentos, intentos de examen y el banco importado permanecen en memoria durante la sesión. Exporta los resultados o el banco antes de cerrar o recargar la página. La anonimización del banco es básica y debe revisarse antes de compartir un respaldo.
