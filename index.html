@@ -1744,6 +1744,187 @@ function buildPlagiarismSearchQueries(documentText){
  });
 }
 
+const stopWords=new Set(["para","como","desde","hasta","entre","donde","cada","sobre","esta","este","estos","estas","mediante","dentro","fuera","debe","debera","cual","cuales","con","sin","unos","unas","del","por","sus","ser","son","sea","mas","muy","uno","los","las","que","una","el","la","y","o","en","a","un","criterio","criterios","evaluacion","evaluar","calificacion","punto","puntos","valor","obtiene","cumple","cumplimiento","contenido","trabajo","documento","calidad","correcto","correcta","adecuado","adecuada","incluye","presenta"]);
+const synonymMap={
+  fundamentacion:["fundamentacion","fundamento","fundamentos","teoria","teorica","marco teorico","concepto","definicion"],
+  teorica:["teorica","teorico","teoria","fundamentos","marco teorico"],
+  investigacion:["investigacion","investigar","fuentes","bibliografia","referencias","articulos","libros"],
+  documental:["documental","documentacion","fuentes","referencias","bibliografia"],
+  analisis:["analisis","analizar","examen","evaluacion critica","interpretacion"],
+  caso:["caso","empresa","organizacion","situacion","escenario"],
+  conclusiones:["conclusiones","conclusion","reflexion","aprendizajes"],
+  reflexion:["reflexion","aprendizaje","experiencia","conclusion"],
+  presentacion:["presentacion","portada","indice","formato","estructura","ortografia"],
+  documento:["documento","reporte","informe","trabajo","archivo"],
+  productividad:["productividad","rendimiento","eficiencia","produccion"],
+  competitividad:["competitividad","competencia","ventaja competitiva","mercado"],
+  calidad:["calidad","mejora","satisfaccion","estandar"],
+  recursos:["recursos","personal","materiales","maquinaria","tecnologia"],
+  produccion:["produccion","productivo","manufactura","operaciones"]
+};
+const semanticFamilies=[
+ ["analisis","analizar","analiza","analizan","analizando","analizo","examen","examinar","examina","examinan","examinando","interpretacion","interpretar","interpreta","interpretan","interpretando","evalua","evaluar","evaluacion","evalúan","diagnostico","discusion","valorar","valora","describe","describir","describe","expone","exponer"],
+ ["objetivo","proposito","finalidad","meta","resultado esperado"],
+ ["fundamentacion","fundamento","fundamentos","marco teorico","marco conceptual","teoria","concepto","conceptual","conceptos","definicion","definiciones","sustento teorico"],
+ ["aplicacion","aplicar","aplica","implementacion","implementar","ejecutar","desarrollar","poner en practica"],
+ ["caso","caso practico","empresa","organizacion","escenario","situacion","contexto","ejemplo"],
+ ["conclusion","conclusiones","reflexion","aprendizajes","hallazgos","cierre","resultados"],
+ ["bibliografia","referencias","fuentes","citas","referencias bibliograficas","fuentes consultadas","apa"],
+ ["presentacion","formato","estructura","portada","indice","redaccion","ortografia","organizacion del documento"],
+ ["comparacion","comparar","contrastar","diferencias","semejanzas","cuadro comparativo"],
+ ["propuesta","proponer","propone","proponen","proponiendo","recomendar","recomienda","recomendacion","sugerir","sugiere","sugieren","plantear","plantea","alternativa","plan de accion","mejora","mejorar","optimizar","reorganizar","ajustar","solucion","resolver","resuelve"],
+ ["explicacion","explicar","explica","explican","explicando","describir","describe","describen","descripcion","detallar","desarrollar","desarrollo"],
+ ["identificacion","identificar","reconocer","detectar","señalar","ubicar"],
+ ["investigacion","investigar","consulta","fuentes","indagacion","revision documental"],
+ ["evidencia","demostrar","justificar","sustentar","argumentar","fundamentar"]
+];
+function stemSpanishToken(token){
+ let value=String(token||"");
+ if(value.length<5)return value;
+ const suffixes=["amientos","imientos","aciones","uciones","adores","adoras","ancias","encias","idades","mente","acion","ucion","idad","amiento","imiento","antes","ancia","encia","ando","iendo","ados","adas","idos","idas","s","ar","er","ir"];
+ for(const suffix of suffixes){
+  if(value.length-suffix.length>=4&&value.endsWith(suffix)){value=value.slice(0,-suffix.length);break;}
+ }
+ return value;
+}
+function tokenFamily(token){
+ const n=norm(token);
+ for(const family of semanticFamilies)if(family.some(term=>norm(term)===n))return family;
+ return synonymMap[n]||[n];
+}
+function evidenceTokenMatch(token,documentTokens,documentText,usedEvidence=new Set()){
+ const variants=new Set([token,...tokenFamily(token)]);
+ for(const variant of variants){
+  if(variant.includes(" ")){if(documentText.includes(variant)&&!usedEvidence.has(norm(variant)))return variant;}
+  else if(documentTokens.has(variant)&&!usedEvidence.has(variant))return variant;
+ }
+ const stems=new Set([...variants].filter(v=>!v.includes(" ")).map(stemSpanishToken));
+ for(const candidate of documentTokens)if(stems.has(stemSpanishToken(candidate))&&!usedEvidence.has(candidate))return candidate+" (variante)";
+ return "";
+}
+function sentenceEvidence(documentText,matchedTerms){
+ if(!matchedTerms.length)return "";
+ const terms=matchedTerms.map(x=>norm(x.replace(/\s*\([^)]*\)$/,"")).split(" ")).flat().filter(Boolean);
+ const sentences=String(documentText||"").split(/\n+|(?<=[.!?])\s+/).map(x=>x.trim()).filter(x=>x.length>25);
+ const found=sentences.filter(line=>{const n=norm(line);return terms.some(t=>t.length>3&&n.includes(t));});
+ return found.slice(0,2).join(" | ").slice(0,420);
+}
+function scoreCriterion(criterion,documentText,activityContext={}){
+ const cleanDoc=norm(documentText),wordSet=new Set(cleanDoc.split(" "));
+ const titleTokens=[...new Set(norm(criterion.name||"").split(" ").filter(t=>t.length>3&&!stopWords.has(t)))];
+ const detailTokens=[...new Set(norm(criterion.why||"").split(" ").filter(t=>t.length>3&&!stopWords.has(t)&&!titleTokens.includes(t)))];
+ const coreMatched=[],detailMatched=[],contextMatched=[],usedEvidence=new Set();
+ const markUsed=found=>{const value=norm(found.replace(/\s*\([^)]*\)$/,""));if(value.includes(" "))value.split(" ").forEach(x=>usedEvidence.add(x));else if(value)usedEvidence.add(value);};
+ for(const token of titleTokens){const found=evidenceTokenMatch(token,wordSet,cleanDoc,usedEvidence);if(found){coreMatched.push({token,found});markUsed(found);}}
+ for(const token of detailTokens){const found=evidenceTokenMatch(token,wordSet,cleanDoc,usedEvidence);if(found){detailMatched.push({token,found});markUsed(found);}}
+ const name=norm(criterion.name||"");
+ const contextSections=[];
+ const contextLines=[];
+ const isRelevantSection=key=>
+  (["instructions","activities","expectedProduct","objectiveGeneral","objectiveSpecific"].includes(key))||
+  (key==="caseAnalysis"&&/caso|analisis|problema|diagnostico/.test(name))||
+  (key==="conclusions"&&/conclusion|reflexion|aprendizaje/.test(name))||
+  (key==="bibliography"&&/bibliografia|referencia|fuente|apa/.test(name))||
+  (key==="documentRequirements"&&/presentacion|formato|estructura|documento|requisito/.test(name))||
+  (key==="additionalNotes");
+ if(activityContext&&typeof activityContext==="object"){
+  for(const [key,value] of Object.entries(activityContext)){
+   if(key==="sourceText"||typeof value!=="string"||!value.trim()||!isRelevantSection(key))continue;
+   contextSections.push(key);
+   const forceSection=
+    (key==="caseAnalysis"&&/caso|analisis|problema|diagnostico/.test(name))||
+    (key==="conclusions"&&/conclusion|reflexion|aprendizaje/.test(name))||
+    (key==="bibliography"&&/bibliografia|referencia|fuente|apa/.test(name))||
+    (key==="documentRequirements"&&/presentacion|formato|estructura|documento|requisito/.test(name));
+   const sentences=value.split(/\n+|(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean);
+   for(const sentence of sentences){
+    const sentenceNorm=norm(sentence),sentenceTokens=new Set(sentenceNorm.split(" "));
+    const relevant=forceSection||titleTokens.some(token=>evidenceTokenMatch(token,sentenceTokens,sentenceNorm));
+    if(relevant)contextLines.push(sentence);
+   }
+  }
+ }
+ const contextStopWords=new Set([...stopWords,"actividad","alumno","alumna","estudiante","debera","debe","deben","realizar","realice","elaborar","elabore","presentar","presente","trabajo","documento","archivo","producto","entrega","entregar","siguiente","mediante","utilizar","utilice","realiza","realizaran","incluir"]);
+ const contextTokens=[...new Set(contextLines.flatMap(line=>norm(line).split(" ")).filter(t=>t.length>3&&!contextStopWords.has(t)&&!titleTokens.includes(t)&&!detailTokens.includes(t)))].slice(0,14);
+ const usedContextEvidence=new Set();
+ for(const token of contextTokens){
+  const found=evidenceTokenMatch(token,wordSet,cleanDoc,usedContextEvidence);
+  if(found){contextMatched.push({token,found});usedContextEvidence.add(norm(found.replace(/\s*\([^)]*\)$/,"")));}
+ }
+ const coreCoverage=titleTokens.length?coreMatched.length/titleTokens.length:0;
+ const detailCoverage=detailTokens.length?detailMatched.length/detailTokens.length:0;
+ const contextCoverage=contextTokens.length?contextMatched.length/contextTokens.length:0;
+ const fullText=String(documentText||"");
+ const headings=(fullText.match(/^.{1,120}$/gm)||[]).map(x=>norm(x.replace(/^\s*#+\s*/,"").replace(/[:：]+$/,"")));
+ let structural=0,structureLabel="",apaReferenceCredit=false;
+ if(/bibliografia|referencias|apa/.test(name)){
+  const referenceLines=fullText.split(/\r?\n/).map(line=>cleanText(line).trim()).filter(Boolean);
+  const referenceHeading=/^(?:bibliograf[ií]as?(?:\s+apa)?|referencias(?:\s+(?:bibliogr[aá]ficas?|apa))?|lista de referencias|fuentes(?: consultadas)?|references|bibliography)\s*:?(.*)$/i;
+  const sectionHeading=/^(?:introducci[oó]n|objetivo(?:s)?|desarrollo|an[aá]lisis|conclusi[oó]n(?:es)?|anexos?|ap[eé]ndice|metodolog[ií]a|marco te[oó]rico|caso(?: de estudio| pr[aá]ctico)?|discusi[oó]n)\s*:?\s*$/i;
+  let hasReferenceSection=false;
+  for(let i=0;i<referenceLines.length;i++){
+   const heading=referenceLines[i].match(referenceHeading);
+   if(!heading)continue;
+   const inlineContent=cleanText(heading[1]||"");
+   let nextContent="";
+   for(let j=i+1;j<Math.min(referenceLines.length,i+8);j++){
+    const line=referenceLines[j];
+    if(sectionHeading.test(line))break;
+    if(!/^[|\-_=*\s]+$/.test(line)){nextContent=line;break;}
+   }
+   if(inlineContent||nextContent){hasReferenceSection=true;break;}
+  }
+  const hasCitations=/doi|https?:\/\/|\b(?:19|20)\d{2}\b|\bet al\b|volumen\s+\d|isbn/.test(cleanDoc);
+  apaReferenceCredit=hasReferenceSection;
+  if(apaReferenceCredit){structural=1;structureLabel="apartado de referencias o bibliografía presente";}
+  else if(hasCitations){structural=.78;structureLabel="citas o datos bibliográficos";}
+ }
+ if(/conclusion|reflexion/.test(name)){
+  const hasHeading=headings.some(x=>/^(conclusion|conclusiones|reflexion final|reflexiones finales|aprendizajes)$/.test(x));
+  const hasPhrase=/en conclusion|para concluir|como conclusion|en sintesis|finalmente/.test(cleanDoc);
+  if(hasHeading||hasPhrase){structural=Math.max(structural,hasHeading&&hasPhrase?1:.78);structureLabel="apartado de cierre o reflexión";}
+ }
+ if(/presentacion|formato|estructura/.test(name)&&!/apa/.test(name)){
+  const hasCover=/portada|nombre del alumno|nombre del estudiante|instituto|universidad/.test(cleanDoc);
+  const headingCount=headings.filter(x=>x.length>4&&x.length<90).length;
+  if(hasCover||headingCount>=3){structural=Math.max(structural,hasCover&&headingCount>=3?1:.76);structureLabel="elementos de formato y organización";}
+ }
+ if(/caso|problema|diagnostico/.test(name)){
+  const caseWords=["caso","empresa","organizacion","situacion","problema","contexto","escenario"].filter(t=>wordSet.has(t));
+  if(caseWords.length>=2){structural=Math.max(structural,.72);structureLabel="contexto o caso desarrollado";}
+ }
+ const weightedCoverage=titleTokens.length
+  ?Math.min(1,.62*coreCoverage+.23*detailCoverage+.15*contextCoverage)
+  :.65*detailCoverage+.35*contextCoverage;
+ let evidenceLevel="sin evidencia textual suficiente",coverage=0;
+ if(coreCoverage>=.35){coverage=.62+.38*weightedCoverage;evidenceLevel=contextCoverage>0?"coincidencia conceptual y con la consigna":"coincidencia conceptual";}
+ else if(coreCoverage>0||detailCoverage>=.24||contextCoverage>=.2){
+  coverage=.55+.35*Math.max(coreCoverage,detailCoverage,contextCoverage,weightedCoverage);
+  evidenceLevel=contextCoverage>0?"coincidencia parcial y con requisitos de la actividad":"coincidencia parcial o equivalente";
+ }
+ if(structural>0){coverage=Math.max(coverage,.62+.30*structural);evidenceLevel="coincidencia estructural";}
+ if(apaReferenceCredit){coverage=1;evidenceLevel="apartado de referencias o bibliografía presente";}
+ const documentWordCount=cleanDoc.split(/\s+/).filter(Boolean).length;
+ const provisionalCredit=coverage===0&&documentWordCount>=80;
+ if(provisionalCredit){coverage=.5;evidenceLevel="crédito provisional · revisión manual";}
+ coverage=Math.min(1,coverage);
+ const max=Number(criterion.points)||0;
+ const matched=[...new Set([...coreMatched.map(x=>x.found),...detailMatched.map(x=>x.found),...contextMatched.map(x=>x.found)])];
+ const excerpt=sentenceEvidence(fullText,matched);
+ const comment=apaReferenceCredit
+  ?"Se reconoce el criterio de APA como cumplido porque el trabajo incluye un apartado con referencias o bibliografía. En este modo no se descuentan puntos por sangría, cursivas, orden o puntuación de cada referencia."
+  :provisionalCredit
+  ?"No se detectó una coincidencia clara para este criterio, pero el documento contiene desarrollo suficiente. Se asigna 50% provisional para evitar convertir una limitación del reconocimiento textual en un cero automático. Requiere validación manual."
+  :coverage>0
+   ?"Se reconocieron conceptos relacionados, equivalencias y requisitos de la consigna. Coincidencia del concepto: "+Math.round(coreCoverage*100)+"%; detalle de rúbrica: "+Math.round(detailCoverage*100)+"%; relación con instrucciones/objetivos: "+Math.round(contextCoverage*100)+"%. "+(structureLabel?"También se observó "+structureLabel+".":"")
+   :"No se identificó evidencia textual suficiente y el documento es demasiado breve para otorgar crédito provisional; revisa manualmente antes de registrar cero.";
+ return {
+  points:Math.round(max*coverage*10)/10,matched,totalSignals:titleTokens.length+detailTokens.length+contextTokens.length,
+  coverage:Math.round(coverage*100),coreCoverage:Math.round(coreCoverage*100),detailCoverage:Math.round(detailCoverage*100),
+  contextCoverage:Math.round(contextCoverage*100),contextSignalsTotal:contextTokens.length,contextSignalsMatched:contextMatched.length,
+  apaReferenceCredit,structureLabel,evidenceLevel,evidenceExcerpt:excerpt,comment,contextSections,provisionalCredit
+ };
+}
 function evaluateWorkLocally({text,student,rubric,penalties,selections,lateDays,attendancePct,classActivitiesPct,bonusPoints,gradingMode,activityContext,fileName}){
  const cleanWork=String(text||"").trim();
  if(cleanWork.length<30)throw new Error("No pude extraer suficiente texto. Si el archivo es escaneado, revisa su calidad.");
