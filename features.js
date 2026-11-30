@@ -532,7 +532,12 @@ bind("generateExam","click",async()=>{
         ...(opportunity==="second"&&firstQuestions.length?{questions_to_avoid:firstQuestions.map(q=>({question:q.question,correct_answer:q.correctAnswer}))}:{})
       };
       const response=await requestLocalLLMJson(payload,2600,FEATURE_EXAM_SYSTEM);
-      const questions=cleanExamQuestions(response.questions,requestedType);
+      let questions=cleanExamQuestions(response.questions,requestedType);
+      if(opportunity==="second"&&firstQuestions.length){
+        const firstSet=new Set(firstQuestions.map(question=>norm(question.question)));
+        questions=questions.filter(question=>!firstSet.has(norm(question.question)));
+      }
+      questions=questions.slice(0,count);
       if(questions.length<Math.max(3,Math.ceil(count*.65)))throw new Error(label+" produjo solo "+questions.length+" preguntas válidas. Reduce la cantidad o vuelve a intentar.");
       if(opportunity==="first")firstQuestions=questions;
       opportunities[opportunity]={
