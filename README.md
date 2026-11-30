@@ -35,3 +35,8 @@ El sitio es público y no tiene cuentas ni contraseña docente. Esto no implica 
 El workflow `.github/workflows/deploy-pages.yml` publica `index.html` automáticamente al actualizar la rama `main`. La fuente de GitHub Pages debe estar configurada como **GitHub Actions**.
 
 El repositorio contiene la interfaz pública. No subas listas reales de alumnos, trabajos, asistencias ni documentos con datos personales.
+
+
+## Evaluación local con modelo abierto
+
+AULA ofrece Qwen3.5 mediante WebLLM/WebGPU para evaluar criterios con evidencia textual verificada, sin API de pago. La primera descarga del modelo puede requerir varios GB y un navegador compatible. La falta de bibliografía no se etiqueta automáticamente como plagio; se muestra como incidencia de citación para revisión docente.
