@@ -2,11 +2,7 @@ name: Publicar AULA INTELIGENTE en GitHub Pages
 
 on:
   push:
-    branches:
-      - main
-    paths:
-      - "public/index.html"
-      - ".github/workflows/deploy-pages.yml"
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -27,21 +23,17 @@ jobs:
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v4
-
       - name: Preparar GitHub Pages
         uses: actions/configure-pages@v5
-
-      - name: Preparar sitio estático
+      - name: Preparar sitio
         run: |
           mkdir -p _site
-          cp public/index.html _site/index.html
+          cp index.html _site/index.html
           touch _site/.nojekyll
-
-      - name: Cargar archivos del sitio
+      - name: Cargar artefacto
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-
-      - name: Publicar sitio
+      - name: Publicar
         id: deployment
         uses: actions/deploy-pages@v4
