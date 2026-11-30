@@ -69,7 +69,8 @@ const featureMarkup = [
 '<div id="tutorResponse"></div></div></section>',
 '<section id="generator" class="panel"><div class="card">',
 '<h1>Generador de rúbricas / actividades NEMAX</h1><p class="sub">Genera el documento institucional completo que se entrega al alumno. En este formato, la rúbrica es la actividad: objetivo general y específico, habilidades, instrucciones, producto y criterios de evaluación sobre 50 puntos.</p>',
-'<div class="fields"><div class="field"><label for="genSubject">Asignatura</label><input id="genSubject" placeholder="Ej. Desarrollo Organizacional"></div><div class="field"><label for="genTopic">Tema o unidad</label><input id="genTopic" placeholder="Ej. Modelos de intervención en D.O."></div>',
+'<div class="fields"><div class="field"><label for="genSubject">Asignatura</label><input id="genSubject" placeholder="Ej. Desarrollo Organizacional"></div><div class="field"><label for="genTopic">Temas / unidades de la actividad</label><textarea id="genTopic" rows="2" placeholder="Carga los temas del parcial aprobado o escribe los temas."></textarea></div>',
+'<div class="field"><label for="genPartial">Parcial de referencia</label><select id="genPartial"><option value="0">Temario completo</option><option value="1">Primer parcial · S1–S3</option><option value="2">Segundo parcial · S4–S7</option><option value="3">Tercer parcial · S8–S11</option></select></div><div class="field"><button type="button" class="secondary" id="loadGenSyllabus">Cargar temas aprobados del parcial</button><span class="muted" id="genSyllabusStatus"></span></div>',
 '<div class="field"><label for="genTeacher">Docente</label><input id="genTeacher" placeholder="Nombre del docente"></div><div class="field"><label for="genAcademy">Academia</label><input id="genAcademy" value="INGENIERÍA"></div>',
 '<div class="field"><label for="genCareer">Carrera</label><input id="genCareer" placeholder="Ej. Ingeniería en Sistemas"></div><div class="field"><label for="genTerm">Cuatrimestre</label><input id="genTerm" placeholder="Ej. 4.º"></div>',
 '<div class="field"><label for="genSection">Sección</label><input id="genSection" placeholder="Ej. A"></div><div class="field"><label for="genShift">Turno</label><input id="genShift" placeholder="Ej. Sabatino"></div>',
@@ -88,11 +89,13 @@ const featureMarkup = [
 '<div class="field"><label for="examTypeLabel">Examen tipo</label><input id="examTypeLabel" placeholder="Ej. Tercer parcial"></div><div class="field"><label for="examTeacher">Docente</label><input id="examTeacher" value="ING. JOSE ANGEL SIFUENTES MALTOS"></div>',
 '<div class="field"><label for="examTerm">Cuatrimestre</label><input id="examTerm" placeholder="Ej. Cuarto"></div><div class="field"><label for="examGroup">Grupo / turno</label><input id="examGroup" value="MIXTO"></div>',
 '<div class="field"><label for="examPeriod">Periodo</label><input id="examPeriod" placeholder="Ej. Septiembre - diciembre 2026"></div><div class="field"><label for="examDate">Fecha</label><input id="examDate" type="date"></div>',
-'<div class="field wide"><label for="examTopic">Temas o unidad</label><textarea id="examTopic" rows="2" placeholder="Pega los temas que entrarán en el examen."></textarea></div>',
+'<div class="field wide"><label for="examTopic">Temas del examen</label><textarea id="examTopic" rows="3" placeholder="Carga desde la dosificación aprobada o pega los temas."></textarea></div>',
+'<div class="field"><label for="examPartial">Parcial / unidad</label><select id="examPartial"><option value="0">Temario completo</option><option value="1">Primer parcial</option><option value="2">Segundo parcial</option><option value="3">Tercer parcial</option></select></div><div class="field"><label for="examOpportunityMode">Examen ordinario</label><select id="examOpportunityMode"><option value="both" selected>Generar primera y segunda oportunidad</option><option value="first">Solo primera oportunidad</option><option value="second">Solo segunda oportunidad</option></select></div>',
+'<div class="field wide"><button type="button" class="secondary" id="loadExamSyllabus">Cargar temas aprobados desde dosificación</button><span id="examSyllabusStatus" class="muted">También puedes escribir o pegar los temas.</span></div>',
 '<div class="field"><label for="examCount">Número de preguntas</label><select id="examCount"><option value="5">5</option><option value="8" selected>8</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></div><div class="field"><label for="examType">Tipo de reactivos</label><select id="examType"><option value="multiple">Opción múltiple</option><option value="truefalse">Verdadero / falso</option><option value="mixed" selected>Mixto</option></select></div>',
 '<div class="field"><label for="examDuration">Duración</label><select id="examDuration"><option>20 minutos</option><option selected>40 minutos</option><option>60 minutos</option><option>90 minutos</option></select></div><div class="field"><label for="examDifficulty">Dificultad</label><select id="examDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div></div>',
 '<button class="primary" id="generateExam">Crear examen A/B con IA local</button> <span class="muted" id="examStatus"></span><div id="examWorkArea" hidden>',
-'<div class="row" style="margin:16px 0"><div class="grow"><b id="examTitle"></b><div class="muted" id="examMeta"></div></div><label>Versión <select id="examVariantSelect" style="width:auto"><option value="A">A</option><option value="B">B</option></select></label><button class="secondary" id="printExam">Imprimir versión</button></div>',
+'<div class="row" style="margin:16px 0"><div class="grow"><b id="examTitle"></b><div class="muted" id="examMeta"></div></div><label>Oportunidad <select id="examOpportunitySelect" style="width:auto"><option value="first">Primera</option><option value="second">Segunda</option></select></label><label>Versión <select id="examVariantSelect" style="width:auto"><option value="A">A</option><option value="B">B</option></select></label><button class="secondary" id="printExam">Imprimir versión</button></div>',
 '<div id="examPrintArea" class="exam-paper"></div><details><summary>Clave de respuestas para el docente</summary><div id="examAnswerKey"></div></details>',
 '<div class="card"><h2>Aplicar examen / simulador</h2><div class="field"><label for="examStudentName">Nombre del estudiante</label><input id="examStudentName" placeholder="Nombre completo"></div><div id="examAttemptQuestions"></div><button class="primary" id="gradeExamAttempt">Calificar respuestas objetivas</button><div id="examAttemptResult"></div></div>',
 '<div class="actions"><button class="secondary" id="exportExamAttempts">Exportar resultados CSV</button><button class="secondary" id="exportExamKey">Exportar clave CSV</button></div>',
@@ -124,6 +127,20 @@ nav.querySelectorAll('.tab[data-tab]').forEach(button => {
   }
 });
 function bind(id,event,handler){const el=$f(id);if(el)el.addEventListener(event,handler);}
+
+function syllabusTopicsFor(partial){
+ return window.AULA_SYLLABUS?.getTopics(Number(partial)||0)||[];
+}
+function loadSyllabusIntoField(fieldId,partialId,statusId){
+ const topics=syllabusTopicsFor($f(partialId)?.value||0);
+ if(!topics.length){if($f(statusId))$f(statusId).textContent="Aprueba primero una dosificación y selecciona temas.";return false;}
+ $f(fieldId).value=topics.map(topic=>topic.title+(topic.subtopics?.length?": "+topic.subtopics.join(", "):"")).join("\n");
+ if($f(statusId))$f(statusId).textContent=topics.length+" temas cargados desde el temario aprobado.";
+ return true;
+}
+
+bind("loadGenSyllabus","click",()=>loadSyllabusIntoField("genTopic","genPartial","genSyllabusStatus"));
+bind("loadExamSyllabus","click",()=>loadSyllabusIntoField("examTopic","examPartial","examSyllabusStatus"));
 function currentPartialResult(student){return resultForStudent(student);}
 function getFileStudentName(item){return activeFeatureStudents().find(student=>student.id===item.studentId)?.name || item.file?.name || "Alumno sin identificar";}
 function getEvidenceFiles(){
@@ -320,7 +337,7 @@ function applyGeneratedActivity(item){
   const skills=String(item.skills||$f("genSkills").value||"");
   const summary="OBJETIVO GENERAL\n"+String(item.objective||"")+"\n\nOBJETIVO ESPECÍFICO\n"+specificObjective+"\n\nHABILIDADES A DESARROLLAR\n"+skills+"\n\nINSTRUCCIONES\n"+String(item.instructions||"");
   const context={
-    activityTitle:String(item.title||""),objectiveGeneral:String(item.objective||""),objectiveSpecific:specificObjective,skills,
+    activityTitle:String(item.title||""),objectiveGeneral:String(item.objective||""),objectiveSpecific:specificObjective,skills,syllabusTopics:asArray(item.syllabusTopics),
     instructions:String(item.instructions||""),activities:phases,expectedProduct:String(item.product||""),
     caseAnalysis:String(item.casePrompt||""),conclusions:String(item.closingReflection||""),
     bibliography:String(item.referenceRequirement||""),documentRequirements:requirements+"\n"+materials,
@@ -353,13 +370,20 @@ function applyGeneratedActivity(item){
 }
 bind("generateActivity","click",async()=>{
   try{ensureModel();}catch(error){return alert(error.message);}
-  const subject=$f("genSubject").value.trim(),topic=$f("genTopic").value.trim();
-  if(!subject||!topic)return alert("Escribe la materia y el tema.");
+  const subject=$f("genSubject").value.trim();
+  const selectedPartial=Number($f("genPartial")?.value||0);
+  const selectedSyllabusTopics=syllabusTopicsFor(selectedPartial);
+  const typedTopics=$f("genTopic").value.trim();
+  const topic=typedTopics||selectedSyllabusTopics.map(item=>item.title).join("\n");
+  if(!subject||!topic)return alert("Escribe la materia y selecciona temas desde el temario aprobado o introdúcelos manualmente.");
   const button=$f("generateActivity");button.disabled=true;$f("generatorStatus").textContent="Diseñando actividad y rúbrica...";
   $f("generatedActivityPreview").innerHTML="";
   try{
     const payload={
       subject,topic,student_level:$f("genLevel").value.trim()||"Licenciatura",
+      selected_partial:selectedPartial,
+      selected_syllabus_topics:selectedSyllabusTopics,
+      syllabus_source_excerpt:window.AULA_SYLLABUS?.getSourceExcerpt()||"",
       institution:"Instituto Universitario del Norte",template:"RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX",
       metadata:{teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",career:$f("genCareer").value.trim(),term:$f("genTerm").value.trim(),section:$f("genSection").value.trim(),shift:$f("genShift").value.trim(),due_date:$f("genDueDate").value,delivery_place:$f("genDeliveryPlace").value.trim()},
       duration:$f("genDuration").value,preferred_product:$f("genProduct").value,
@@ -387,7 +411,8 @@ bind("generateActivity","click",async()=>{
     response.skills=response.skills||$f("genSkills").value.trim();
     response.product=response.product||$f("genProduct").value;
     response.steps=asArray(response.steps);response.requirements=asArray(response.requirements);response.materials=asArray(response.materials);
-    response.sourceText="INSTITUTO UNIVERSITARIO DEL NORTE\nRÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX\n\nNOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nOBJETIVO ESPECÍFICO\n"+response.objectiveSpecific+"\n\nHABILIDADES A DESARROLLAR\n"+response.skills+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\nNo. | Concepto | Criterios | Valor | Obtiene\n"+criteria.map((c,index)=>(index+1)+" | "+c.criterion+" | "+c.description+" | "+c.points+" | ").join("\n")+"\n\nOBSERVACIONES INDICADAS POR EL ASESOR\n";
+    response.syllabusTopics=selectedSyllabusTopics.map(item=>item.title);
+    response.sourceText="INSTITUTO UNIVERSITARIO DEL NORTE\nRÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX\n\nTEMAS DEL TEMARIO APROBADO\n"+(response.syllabusTopics.join("\n")||topic)+"\n\nNOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nOBJETIVO ESPECÍFICO\n"+response.objectiveSpecific+"\n\nHABILIDADES A DESARROLLAR\n"+response.skills+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\nNo. | Concepto | Criterios | Valor | Obtiene\n"+criteria.map((c,index)=>(index+1)+" | "+c.criterion+" | "+c.description+" | "+c.points+" | ").join("\n")+"\n\nOBSERVACIONES INDICADAS POR EL ASESOR\n";
     featureState.generated=response;renderGeneratedActivityPreview(response);
     $f("generatorStatus").textContent="Actividad lista. La rúbrica suma 50 puntos.";
   }catch(error){$f("generatorStatus").textContent="No se pudo generar: "+error.message;}
@@ -423,13 +448,19 @@ function cleanExamQuestions(raw,requestedType){
 function makeExamVariant(questions,letter){
   return {letter,questions:shuffleFeature(questions).map(question=>({...question,options:shuffleFeature(question.options)}))};
 }
+function currentExamOpportunity(){
+ return featureState.exam?.opportunities?.[featureState.examOpportunity] || featureState.exam;
+}
 function renderExam(){
   if(!featureState.exam)return;
-  const variant=featureState.exam.variants[featureState.examVariant];
+  const current=currentExamOpportunity();
+  const variant=current?.variants?.[featureState.examVariant];
   if(!variant)return;
   $f("examWorkArea").hidden=false;
   $f("examVariantSelect").value=featureState.examVariant;
-  $f("examTitle").textContent=featureState.exam.title+" · Versión "+variant.letter;
+  if($f("examOpportunitySelect"))$f("examOpportunitySelect").value=featureState.examOpportunity;
+  const opportunityLabel=featureState.examOpportunity==="first"?"Primera oportunidad":"Segunda oportunidad";
+  $f("examTitle").textContent=current.title+" · "+opportunityLabel+" · Versión "+variant.letter;
   $f("examMeta").textContent=featureState.exam.subject+" · "+featureState.exam.topic+" · "+featureState.exam.duration+" · "+variant.questions.length+" reactivos";
   const meta=featureState.exam.metadata||{};
   const questionHtml=variant.questions.map((question,index)=>{
@@ -438,6 +469,7 @@ function renderExam(){
   }).join("");
   const today=meta.date?new Date(meta.date+"T12:00:00").toLocaleDateString("es-MX"):"________________";
   const logo='<div class="exam-wordmark"><span class="exam-crest">I</span><span class="exam-wordmark-name">TORREÓN</span></div>';
+  const examType=(meta.examType||"EXAMEN ORDINARIO")+" · "+opportunityLabel.toUpperCase();
   $f("examPrintArea").innerHTML=
    '<div class="exam-paper">'+
     '<div class="exam-official-head">'+logo+
@@ -447,7 +479,7 @@ function renderExam(){
     '<div class="exam-identification">'+
      '<div><b>CARRERA:</b> '+escapeF(meta.career||"INGENIERÍA")+'</div>'+
      '<div><b>ASIGNATURA:</b> '+escapeF(featureState.exam.subject)+'</div>'+
-     '<div><b>EXAMEN TIPO:</b> '+escapeF(meta.examType||"")+' <span class="exam-version">VERSIÓN '+variant.letter+'</span></div>'+
+     '<div><b>EXAMEN TIPO:</b> '+escapeF(examType)+' <span class="exam-version">VERSIÓN '+variant.letter+'</span></div>'+
      '<div><b>DOCENTE:</b> '+escapeF(meta.teacher||"ING. JOSE ANGEL SIFUENTES MALTOS")+'</div>'+
     '</div>'+
     '<div class="exam-student-line"><b>NOMBRE DEL ALUMNO (A)</b> ________________________________________________</div>'+
@@ -465,38 +497,80 @@ function renderExam(){
 
 bind("generateExam","click",async()=>{
   try{ensureModel();}catch(error){return alert(error.message);}
-  const subject=$f("examSubject").value.trim(),topic=$f("examTopic").value.trim();
-  if(!subject||!topic)return alert("Escribe la materia y los temas del examen.");
-  const button=$f("generateExam");button.disabled=true;$f("examStatus").textContent="Generando reactivos y verificando claves...";
+  const subject=$f("examSubject").value.trim();
+  const selectedPartial=Number($f("examPartial")?.value||0);
+  const selectedSyllabusTopics=syllabusTopicsFor(selectedPartial);
+  const typedTopics=$f("examTopic").value.trim();
+  const topic=typedTopics||selectedSyllabusTopics.map(item=>item.title).join("\n");
+  if(!subject||!topic)return alert("Escribe los temas o cárgalos desde la dosificación aprobada.");
+  const button=$f("generateExam");button.disabled=true;
+  $f("examStatus").textContent="Generando examen ordinario y verificando reactivos...";
   try{
     const requestedType=$f("examType").value;
     const count=Number($f("examCount").value)||8;
-    const payload={
-      subject,topics:topic,difficulty:$f("examDifficulty").value,question_count:count,
+    const mode=$f("examOpportunityMode")?.value||"first";
+    const opportunityNames=mode==="both"?["first","second"]:[mode];
+    const shared={
+      subject,topics:topic,selected_syllabus_topics:selectedSyllabusTopics,
+      syllabus_source_excerpt:window.AULA_SYLLABUS?.getSourceExcerpt()||"",
+      difficulty:$f("examDifficulty").value,question_count:count,
       question_type:requestedType==="multiple"?"Solo opción múltiple":requestedType==="truefalse"?"Solo verdadero/falso":"Mezcla equilibrada de opción múltiple y verdadero/falso",
-      rules:["Incluye cobertura de todos los temas proporcionados.","Cada pregunta debe tener una única respuesta correcta.","Los distractores deben ser plausibles, no absurdos.","No incluyas preguntas de opinión.","No incluyas respuestas abiertas en esta versión del examen.","Usa lenguaje adecuado para licenciatura."],
-      output_schema:{title:"",questions:[{type:"multiple_choice o true_false",question:"",options:["","","",""],correct_answer:"",explanation:"",points:1}]}
+      rules:["Cubre los temas seleccionados de manera equilibrada.","Cada reactivo debe tener una sola respuesta correcta sustentada en los temas proporcionados.","Los distractores deben ser plausibles.","No incluyas preguntas de opinión ni respuestas abiertas.","No introduzcas temas ajenos al temario seleccionado.","Mantén el nivel universitario."],
+      output_schema:{title:"",coverage:[{topic:"",question_numbers:[1,2]}],questions:[{type:"multiple_choice o true_false",question:"",options:["","","",""],correct_answer:"",explanation:"",points:1}]}
     };
-    const response=await requestLocalLLMJson(payload,2400,FEATURE_EXAM_SYSTEM);
-    const questions=cleanExamQuestions(response.questions,requestedType);
-    if(questions.length<Math.max(3,Math.ceil(count*.65)))throw new Error("Solo se pudieron validar "+questions.length+" preguntas con respuesta correcta inequívoca. Vuelve a intentar o reduce el número.");
-    const variants={A:makeExamVariant(questions,"A"),B:makeExamVariant(questions,"B")};
-    featureState.exam={title:String(response.title||"Examen: "+topic),subject,topic,duration:$f("examDuration").value,questions,variants,metadata:{career:$f("examCareer").value.trim()||"INGENIERÍA",examType:$f("examTypeLabel").value.trim(),teacher:$f("examTeacher").value.trim()||"ING. JOSE ANGEL SIFUENTES MALTOS",term:$f("examTerm").value.trim(),group:$f("examGroup").value.trim()||"MIXTO",period:$f("examPeriod").value.trim(),date:$f("examDate").value}};
+    const opportunities={};
+    let firstQuestions=[];
+    for(const opportunity of opportunityNames){
+      const label=opportunity==="first"?"PRIMERA OPORTUNIDAD":"SEGUNDA OPORTUNIDAD";
+      $f("examStatus").textContent="Generando "+label.toLowerCase()+"...";
+      const payload={
+        ...shared,
+        exam_type:"Examen ordinario · "+label,
+        instructions:opportunity==="second"
+          ?"Crea una evaluación equivalente en cobertura, nivel, extensión y dificultad a la primera oportunidad, pero con reactivos, casos, datos y distractores diferentes. No reutilices ni parafrasees preguntas de la primera oportunidad."
+          :"Crea la primera oportunidad del examen ordinario, con reactivos originales y cobertura equilibrada del temario.",
+        ...(opportunity==="second"&&firstQuestions.length?{questions_to_avoid:firstQuestions.map(q=>({question:q.question,correct_answer:q.correctAnswer}))}:{})
+      };
+      const response=await requestLocalLLMJson(payload,2600,FEATURE_EXAM_SYSTEM);
+      const questions=cleanExamQuestions(response.questions,requestedType);
+      if(questions.length<Math.max(3,Math.ceil(count*.65)))throw new Error(label+" produjo solo "+questions.length+" preguntas válidas. Reduce la cantidad o vuelve a intentar.");
+      if(opportunity==="first")firstQuestions=questions;
+      opportunities[opportunity]={
+        title:String(response.title||"Examen ordinario · "+label),
+        questions,coverage:asArray(response.coverage),
+        variants:{A:makeExamVariant(questions,"A"),B:makeExamVariant(questions,"B")}
+      };
+    }
+    featureState.exam={
+      title:"Examen ordinario",subject,topic,duration:$f("examDuration").value,opportunities,
+      metadata:{
+        career:$f("examCareer").value.trim()||"INGENIERÍA",
+        examType:$f("examTypeLabel").value.trim()||"EXAMEN ORDINARIO",
+        teacher:$f("examTeacher").value.trim()||"ING. JOSE ANGEL SIFUENTES MALTOS",
+        term:$f("examTerm").value.trim(),group:$f("examGroup").value.trim()||"MIXTO",
+        period:$f("examPeriod").value.trim(),date:$f("examDate").value
+      }
+    };
+    featureState.examOpportunity=opportunityNames.includes("first")?"first":"second";
     featureState.examVariant="A";
     renderExam();
-    $f("examStatus").textContent=questions.length+" reactivos listos. Se crearon las versiones A y B.";
+    if($f("examOpportunitySelect"))$f("examOpportunitySelect").disabled=opportunityNames.length<2;
+    $f("examStatus").textContent=(opportunities.first?"Primera oportunidad: "+opportunities.first.questions.length+" reactivos. ":"")+(opportunities.second?"Segunda oportunidad: "+opportunities.second.questions.length+" reactivos. ":"")+"Cada oportunidad cuenta con versiones A y B.";
   }catch(error){$f("examStatus").textContent="No se pudo crear el examen: "+error.message;}
   finally{button.disabled=false;}
 });
+
 bind("examVariantSelect","change",event=>{featureState.examVariant=event.target.value;renderExam();});
+bind("examOpportunitySelect","change",event=>{featureState.examOpportunity=event.target.value;renderExam();});
 bind("printExam","click",()=>{if(!featureState.exam)return;window.print();});
 bind("gradeExamAttempt","click",()=>{
   if(!featureState.exam)return;
   const student=$f("examStudentName").value.trim();
   if(!student)return alert("Escribe el nombre del estudiante.");
-  const variant=featureState.exam.variants[featureState.examVariant];
-  let earned=0,total=0,answered=0;
-  const review=[];
+  const current=currentExamOpportunity();
+  const variant=current?.variants?.[featureState.examVariant];
+  if(!variant)return alert("La oportunidad seleccionada no tiene reactivos.");
+  let earned=0,total=0,answered=0;const review=[];
   variant.questions.forEach((question,index)=>{
     total+=question.points;
     const selected=document.querySelector('input[name="exam_'+CSS.escape(question.id)+'"]:checked');
@@ -507,19 +581,21 @@ bind("gradeExamAttempt","click",()=>{
     review.push({question:index+1,status:correct?"Correcta":"Incorrecta",points:correct?question.points:0});
   });
   const percent=total?Math.round(earned/total*1000)/10:0;
-  const record={student,variant:featureState.examVariant,earned,total,percent,answered,questions:variant.questions.length,date:new Date().toISOString()};
-  featureState.attempts.push(record);
-  $f("examAttemptResult").innerHTML='<div class="feature-card '+(percent>=70?"feature-good":"feature-warn")+'"><div class="feature-stat">'+earned.toFixed(1)+' / '+total.toFixed(1)+' puntos · '+percent.toFixed(1)+'%</div><p>'+answered+' de '+variant.questions.length+' reactivos respondidos.</p><div class="muted">'+review.map(item=>"Pregunta "+item.question+": "+item.status).join(" · ")+'</div><p class="muted">La clave fue calificada automáticamente en este navegador. Revisa cualquier pregunta que el estudiante impugne.</p></div>';
+  featureState.attempts.push({student,opportunity:featureState.examOpportunity,variant:featureState.examVariant,earned,total,percent,answered,questions:variant.questions.length,date:new Date().toISOString()});
+  $f("examAttemptResult").innerHTML='<div class="feature-card '+(percent>=70?"feature-good":"feature-warn")+'"><div class="feature-stat">'+earned.toFixed(1)+' / '+total.toFixed(1)+' puntos · '+percent.toFixed(1)+'%</div><p>'+answered+' de '+variant.questions.length+' reactivos respondidos.</p><div class="muted">'+review.map(item=>"Pregunta "+item.question+": "+item.status).join(" · ")+'</div><p class="muted">Convocatoria: '+(featureState.examOpportunity==="first"?"Primera":"Segunda")+' oportunidad. Revisa cualquier pregunta que el estudiante impugne.</p></div>';
 });
+
 bind("exportExamAttempts","click",()=>{
   if(!featureState.attempts.length)return alert("Todavía no hay intentos calificados.");
-  csv("resultados_examen.csv",[["Alumno","Versión","Puntos obtenidos","Puntos posibles","Porcentaje","Respondidas","Total reactivos","Fecha"],...featureState.attempts.map(item=>[item.student,item.variant,item.earned,item.total,item.percent,item.answered,item.questions,item.date])]);
+  csv("resultados_examen.csv",[["Alumno","Oportunidad","Versión","Puntos obtenidos","Puntos posibles","Porcentaje","Respondidas","Total reactivos","Fecha"],...featureState.attempts.map(item=>[item.student,item.opportunity==="second"?"Segunda":"Primera",item.variant,item.earned,item.total,item.percent,item.answered,item.questions,item.date])]);
 });
 bind("exportExamKey","click",()=>{
   if(!featureState.exam)return alert("Primero crea un examen.");
-  const variant=featureState.exam.variants[featureState.examVariant];
-  csv("clave_examen_"+variant.letter+".csv",[["Reactivo","Pregunta","Respuesta correcta","Explicación","Puntos"],...variant.questions.map((item,index)=>[index+1,item.question,item.correctAnswer,item.explanation,item.points])]);
+  const variant=currentExamOpportunity()?.variants?.[featureState.examVariant];
+  if(!variant)return alert("No hay reactivos para la oportunidad seleccionada.");
+  csv("clave_examen_"+featureState.examOpportunity+"_"+variant.letter+".csv",[["Reactivo","Pregunta","Respuesta correcta","Explicación","Puntos"],...variant.questions.map((item,index)=>[index+1,item.question,item.correctAnswer,item.explanation,item.points])]);
 });
+
 function renderEvidenceBank(){
   updateSelect("bankSourceFile",'<option value="">Selecciona una entrega revisada</option>'+getEvidenceFiles().map(entry=>'<option value="'+entry.index+'">'+escapeF(entry.student.name)+' · '+escapeF(entry.item.file.name)+'</option>').join(""));
   $f("bankCount").textContent=evidenceBank.length;
