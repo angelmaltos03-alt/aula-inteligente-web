@@ -2620,7 +2620,8 @@ function buildDmaxFeedback(student,e){
   .sort((a,b)=>(Number(a.detectedCoverage??a.coverage)||0)-(Number(b.detectedCoverage??b.coverage)||0)).slice(0,2);
  const lines=[];
  lines.push("Hola, "+student.name+".");
- lines.push("Tu calificación es "+(e.finalGrade10==null?"PENDIENTE":fmt(e.finalGrade10,2)+"/10")+".");
+ lines.push((e.needsTeacherReview?"NOTA PRELIMINAR · REQUIERE REVISIÓN DOCENTE: ":"Tu calificación es ")+(e.finalGrade10==null?"PENDIENTE":fmt(e.finalGrade10,2)+"/10")+".");
+ if(e.needsTeacherReview)lines.push("Antes de publicar este resultado en DMAX, revisa los criterios y observaciones marcados por el sistema.");
  if(strong)lines.push("Lo mejor de tu trabajo: "+strong.name+". Se encontró evidencia relacionada con este criterio.");
  if(weak.length){
   lines.push("¿Qué debes mejorar? "+weak.map(c=>c.name).join(" y ")+". "+(weak.length===1?"Se encontró poca evidencia para este criterio; desarrolla la explicación y muestra cómo cumples lo solicitado.":"En estos criterios faltó evidencia suficiente; explica mejor tus ideas y atiende cada indicación de la actividad."));
