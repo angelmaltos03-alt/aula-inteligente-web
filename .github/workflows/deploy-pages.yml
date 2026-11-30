@@ -31,6 +31,9 @@ jobs:
           cp ai-worker.js _site/ai-worker.js
           cp features.js _site/features.js
           cp syllabus.js _site/syllabus.js
+          cp manifest.webmanifest _site/manifest.webmanifest
+          cp app-icon.svg _site/app-icon.svg
+          cp sw.js _site/sw.js
           touch _site/.nojekyll
       - name: Cargar artefacto
         uses: actions/upload-pages-artifact@v3
