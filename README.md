@@ -1,63 +1,254 @@
-# AULA INTELIGENTE — aplicación web pública
+# AULA INTELIGENTE
+## Aplicación web pública multiplataforma
 
-**Sitio:** https://angelmaltos03-alt.github.io/aula-inteligente-web/
+**Aplicación pública:** https://angelmaltos03-alt.github.io/aula-inteligente-web/  
+**Repositorio:** https://github.com/angelmaltos03-alt/aula-inteligente-web  
+**Repositorio de desarrollo:** https://github.com/angelmaltos03-alt/aula-inteligente
 
-La aplicación se publica como sitio estático en GitHub Pages. El motor de lectura, extracción de rúbricas, identificación del alumno, importación de asistencia y evaluación se ejecuta en el navegador del docente. **La versión web ya no depende de Render ni de una API propia.**
+AULA INTELIGENTE es una herramienta docente para organizar actividades, rúbricas, asistencias, entregas, evaluaciones y retroalimentación. Su objetivo es ayudar al docente a revisar evidencias de los estudiantes con criterios explícitos, mantener las ponderaciones institucionales y producir comentarios claros que puedan compartirse con el alumno.
 
-## Procesamiento local
+La aplicación pública se ejecuta como sitio estático en **GitHub Pages**. El navegador realiza la lectura de documentos y el procesamiento académico. La versión pública no depende de Render, de un servidor API propio, de claves de OpenAI ni de créditos de inferencia.
 
-- El texto pegado se analiza directamente en la pestaña, sin petición de red.
-- El lector de documentos trabaja en el navegador con PDF, DOCX, PPTX, TXT, MD e imágenes compatibles.
-- El archivo XLSX se abre localmente y se procesa leyendo su estructura XML.
-- La identificación del alumno y la evaluación de evidencias usan el motor de reglas del proyecto.
-- El modo Normal y el modo Duro conservan la lógica de puntuación existente.
-- La búsqueda de coincidencias prepara frases de búsqueda. Solo se comparte una frase con Google o Bing cuando el docente abre el enlace.
-- Los datos académicos viven en memoria temporal de la pestaña. No se escriben en localStorage, sessionStorage, una base de datos ni el servidor.
+---
 
-Las bibliotecas de lectura se descargan desde sus CDNs públicos cuando se necesitan. Esas descargas corresponden al código de las bibliotecas y sus modelos de idioma; los documentos y archivos de alumnos se procesan en el navegador y no se envían a una API de AULA INTELIGENTE.
+## 1. ¿Cómo se organiza AULA?
 
-## Reglas institucionales
+La navegación principal se presenta en una barra lateral vertical. En pantallas pequeñas se convierte en un menú desplegable.
 
-- Ponderación fija: 50% rúbrica, 20% asistencia y 30% actividades.
-- Parciales: P1 S1–S3; P2 S4–S7; P3 S8–S11.
-- Cada tres retardos equivalen a una falta; los justificantes se excluyen del denominador.
-- Los puntos extra se muestran por separado y el resultado final se limita a 10.
-- La rúbrica conserva sus puntos originales y se normaliza internamente a 100 para calcular el componente.
+| Módulo | Para qué sirve |
+|---|---|
+| Resumen | Consultar el estado de la sesión y el avance general. |
+| Actividad | Registrar materia, grupo, modalidad, parcial, consigna, rúbrica y penalizaciones. |
+| Asistencias Excel | Importar el libro de asistencia del grupo y obtener los datos de asistencia y puntos extra. |
+| Trabajos | Cargar las entregas, identificar al alumno, revisar evidencias y evaluar. |
+| Calificaciones | Consultar resultados, puntuaciones y retroalimentación para el alumno. |
+| Temario y dosificación | Leer un temario, antología o planeación y proponer la distribución de contenidos entre parciales. |
+| Herramientas académicas | Comparar similitud, consultar evidencia, tutorizar, generar actividades y exámenes y gestionar el banco de evidencias. |
 
-## Sesión y privacidad
+Los módulos complementarios se cargan desde `public/features.js` y `public/syllabus.js`.
 
-Cada carga nueva de la página inicia una sesión vacía. Al recargar, cerrar la pestaña o pulsar **Finalizar sesión y borrar**, se elimina la información temporal no exportada. Exporta tus reportes antes de finalizar.
+## 2. Flujo de trabajo recomendado
 
-El sitio es público y no tiene cuentas ni contraseña docente. Esto no implica que los documentos se publiquen: los archivos se procesan localmente en la pestaña. No abras búsquedas externas con frases que contengan datos personales.
+1. **Registrar la actividad.** Indicar materia, grupo, modalidad y parcial. Pegar la consigna o cargar el documento.
+2. **Revisar la extracción.** Comprobar nombre de la actividad, objetivos, instrucciones, criterios de la rúbrica y penalizaciones. Aprobar las penalizaciones que realmente correspondan.
+3. **Importar asistencias.** Cargar el Excel del grupo o usar el registro manual de sesiones disponible en la interfaz.
+4. **Cargar trabajos.** Incorporar los archivos de los alumnos. AULA intenta extraer el nombre del estudiante y el contenido del documento.
+5. **Evaluar y revisar.** Consultar puntuaciones, evidencias, observaciones y alertas. La decisión final corresponde al docente.
+6. **Compartir resultados.** Copiar o exportar la retroalimentación y las calificaciones antes de cerrar la sesión.
 
-## Publicación
+La retroalimentación está pensada para que el docente pueda copiarla al sistema académico institucional (por ejemplo, DMAX), de modo que el estudiante conozca sus aciertos, áreas de mejora, evaluación y asistencia.
 
-El workflow `.github/workflows/deploy-pages.yml` publica `index.html` automáticamente al actualizar la rama `main`. La fuente de GitHub Pages debe estar configurada como **GitHub Actions**.
+## 3. Reglas de evaluación institucionales
 
-El repositorio contiene la interfaz pública. No subas listas reales de alumnos, trabajos, asistencias ni documentos con datos personales.
+Las ponderaciones predeterminadas son:
 
+| Componente | Ponderación |
+|---|---:|
+| Rúbrica de la actividad | 50% |
+| Asistencia | 20% |
+| Actividades de clase | 30% |
+| **Total** | **100%** |
 
-## Evaluación local con modelo abierto
+La rúbrica de actividad conserva sus valores originales (normalmente 50 puntos) y el motor normaliza el resultado para aplicar el componente correspondiente.
 
-AULA ofrece Qwen3.5 mediante WebLLM/WebGPU para evaluar criterios con evidencia textual verificada, sin API de pago. La primera descarga del modelo puede requerir varios GB y un navegador compatible. La falta de bibliografía no se etiqueta automáticamente como plagio; se muestra como incidencia de citación para revisión docente.
+### Parciales y sesiones
 
+| Parcial | Sesiones consideradas |
+|---|---|
+| Primer parcial | S1–S3 |
+| Segundo parcial | S4–S7 |
+| Tercer parcial | S8–S11 |
 
-## Herramientas académicas añadidas
+El cálculo de asistencia del parcial se basa en las sesiones que pertenecen a ese parcial. Si el alumno tiene asistencia en todas las sesiones aplicables, obtiene el 100% de asistencia de ese parcial; las faltas y retardos reducen el resultado según las reglas configuradas.
 
-La versión incluye seis módulos complementarios, todos conectados con el modelo Qwen3.5 ejecutado en el navegador:
+Reglas registradas:
+- Tres retardos equivalen a una falta.
+- Los justificantes se identifican por separado y se excluyen del denominador de asistencia conforme a la regla institucional.
+- El Excel del grupo es la fuente para asistencias, faltas, retardos, justificantes y puntos extra cuando se importa.
+- La asistencia corresponde al alumno y al grupo/modalidad, no a cada materia por separado. Si un mismo grupo comparte asistencia para dos materias, se utiliza el mismo registro del grupo.
+- Los puntos extra se muestran como componente separado y la calificación final se limita a 10.
 
-- **Comparador de similitud:** compara las entregas asignadas mediante secuencias de texto compartidas y muestra los fragmentos coincidentes. Una coincidencia es una alerta de revisión, no una declaración automática de plagio.
-- **Evidencia verificable:** conserva la cita textual exacta y el bloque de origen utilizado para cada criterio de evaluación.
-- **Tutor IA individual:** usa la actividad, la retroalimentación y el trabajo del alumno para explicar conceptos y proponer ejercicios.
-- **Generador de actividades:** crea instrucciones, productos y una rúbrica de 4 a 6 criterios con 50 puntos originales.
-- **Modo examen:** genera versiones A/B, mezcla reactivos y opciones y califica automáticamente preguntas objetivas.
-- **Banco de evidencias:** permite guardar ejemplos etiquetados por el docente, exportarlos/importarlos en JSON y utilizarlos como referencias de calibración para criterios con el mismo nombre.
+### Modo Normal y Modo Duro
 
-Los alumnos, documentos, intentos de examen y el banco importado permanecen en memoria durante la sesión. Exporta los resultados o el banco antes de cerrar o recargar la página. La anonimización del banco es básica y debe revisarse antes de compartir un respaldo.
+- **Normal:** utiliza una interpretación más flexible de la evidencia y reconoce desarrollo parcial cuando existe sustento en el trabajo.
+- **Duro:** aplica la evaluación más estricta respecto de los criterios y la evidencia solicitada.
+- El modo seleccionado debe revisarse antes de evaluar; el docente conserva la decisión final y puede revisar los casos dudosos.
 
+Las penalizaciones se extraen de la consigna, pero deben revisarse y aprobarse. No se deben aplicar automáticamente solo porque el texto haya sido detectado.
 
-## Interfaz y formato NEMAX
+## 4. Lectura de documentos y archivos
 
-La navegación principal se presenta en una barra lateral vertical (menú compacto en pantallas estrechas). El generador de actividades crea una vista previa imprimible basada en el formato **Rúbrica específica de actividad NEMAX** recibido del Instituto Universitario del Norte: datos docentes/académicos, objetivos, habilidades, entrega, instrucciones, tabla No./Concepto/Criterios/Puntuación (Valor/Obtiene) con total de 50 puntos, observaciones y firma docente. También muestra el encuadre 50/20/30 indicado en la segunda página de la plantilla. La impresión permite guardar como PDF desde el navegador.
+La aplicación utiliza lectores en el navegador para los formatos admitidos por cada módulo:
 
-El diseño del modo examen queda pendiente de incorporar el formato institucional que proporcione el docente.
+- **PDF:** extracción de texto; para documentos escaneados puede intervenir OCR cuando la ruta de lectura y los recursos requeridos estén disponibles.
+- **Word DOCX:** extracción del texto y lectura de imágenes insertadas cuando el lector correspondiente puede procesarlas.
+- **PowerPoint PPTX:** extracción del texto de las diapositivas.
+- **Excel XLSX:** lectura de hojas, encabezados, sesiones y datos de asistencia/puntos extra.
+- **TXT y Markdown:** lectura directa.
+- **Imágenes:** OCR cuando el formato y los datos de idioma necesarios están disponibles.
+- **Word antiguo DOC:** convertir a DOCX antes de cargarlo si el lector no lo admite.
+
+La aplicación puede tardar en la primera lectura si necesita descargar una biblioteca o datos de idioma. La lectura de documentos escaneados depende de la calidad de imagen, orientación, resolución y legibilidad de la escritura manual.
+
+### Identificación del alumno
+
+Al cargar trabajos, AULA busca el nombre del estudiante en el documento para facilitar la asignación de la entrega. La extracción puede fallar si el nombre está ausente, escrito a mano de forma ilegible, dentro de una imagen borrosa o en un lugar no reconocido. El docente debe confirmar la identidad antes de calificar.
+
+## 5. Evaluador con modelo abierto
+
+AULA incorpora una opción experimental de evaluación con **Qwen3.5 mediante WebLLM y WebGPU**, ejecutada en el navegador.
+
+- Modelos disponibles: Qwen3.5 2B y Qwen3.5 4B cuantizados.
+- En pantallas táctiles/móviles se selecciona inicialmente 2B como opción más ligera.
+- La primera descarga del modelo requiere conexión, varios GB de espacio y un dispositivo/navegador compatible.
+- La disponibilidad de WebGPU no garantiza que todos los teléfonos puedan cargar el modelo: depende de la memoria y capacidad gráfica.
+- El modelo propone puntuaciones, justificaciones y fragmentos de evidencia.
+- El sistema verifica que los fragmentos propuestos existan en el texto extraído. La ausencia de evidencia verificable debe pasar a revisión docente.
+- Qwen3.5 es una alternativa abierta y experimental; no debe considerarse equivalente a GPT-4.1-mini sin pruebas de calibración con trabajos reales previamente calificados.
+
+La interfaz y los lectores de documentos pueden utilizarse aunque el equipo no pueda ejecutar el modelo local, pero las funciones que dependen de la inferencia IA requieren WebGPU compatible.
+
+## 6. Herramientas académicas complementarias
+
+Estas herramientas se encuentran en `public/features.js`:
+
+### Comparador de similitud entre trabajos
+Compara entregas cargadas y muestra secuencias de texto compartidas. Una coincidencia es una señal para investigar, no una declaración automática de plagio. Los textos comunes, instrucciones compartidas y citas pueden producir coincidencias legítimas.
+
+### Evidencia verificable por criterio
+Presenta el fragmento del trabajo que sustenta la evaluación de un criterio, para facilitar la revisión y la justificación de los puntos.
+
+### Tutor IA por alumno
+Utiliza el contexto disponible de la actividad, el trabajo y la retroalimentación para explicar conceptos y sugerir pasos de mejora o práctica.
+
+### Generador de actividades / rúbricas NEMAX
+Ayuda a preparar consignas, productos y rúbricas. La vista imprimible sigue el formato institucional de rúbrica específica de actividad, con criterios y puntuaciones originales que suman 50 puntos, observaciones y firma docente.
+
+### Modo examen
+Permite generar versiones A/B, mezclar reactivos y opciones y calificar preguntas objetivas. El docente debe revisar el examen generado antes de aplicarlo y confirmar que corresponda al temario y al formato institucional vigente.
+
+### Banco de evidencias académicas
+Permite guardar ejemplos etiquetados por el docente, exportarlos/importarlos en JSON y utilizarlos como referencias de calibración para criterios con el mismo nombre. Antes de compartir un archivo del banco, revisa y elimina datos personales o información identificable.
+
+## 7. Temario y dosificación
+
+El módulo `public/syllabus.js` permite cargar o pegar un temario, antología o planeación para extraer los temas y proponer una distribución entre los tres parciales.
+
+Los formatos indicados en la interfaz incluyen PDF, DOCX, Excel XLSX/XLS/CSV, TXT, Markdown, PowerPoint y texto pegado. La lectura de cada formato depende de que el navegador disponga de la biblioteca y los recursos correspondientes.
+
+La propuesta de dosificación es una ayuda para el docente. Debe verificarse con el programa oficial, la duración del cuatrimestre y el avance real del grupo antes de generar actividades o exámenes.
+
+## 8. Compatibilidad multiplataforma
+
+La interfaz está diseñada para:
+- Computadora y laptop: barra lateral vertical y panel de trabajo amplio.
+- Tablet/iPad: navegación adaptable, formularios reorganizados y vistas de documentos ajustadas.
+- Teléfono: menú desplegable, formularios de una columna en pantallas estrechas, controles táctiles y tablas desplazables.
+
+Se incorporó configuración **PWA** para permitir añadir AULA a la pantalla de inicio y abrirla en modo independiente cuando el navegador lo soporte.
+
+### Instalar en iPhone o iPad
+1. Abrir el sitio en Safari.
+2. Pulsar Compartir.
+3. Elegir **Añadir a pantalla de inicio**.
+4. Confirmar con **Añadir**.
+
+### Instalar en Android
+1. Abrir el sitio en Chrome.
+2. Abrir el menú del navegador.
+3. Elegir **Instalar aplicación** o **Añadir a pantalla de inicio**.
+
+### Requisitos de la IA local
+La evaluación con Qwen3.5 requiere un navegador con WebGPU, por ejemplo versiones compatibles de Safari, Chrome o Edge, además de memoria suficiente. Si el modelo 4B no puede cargarse, probar 2B. El rendimiento en móviles depende mucho del dispositivo.
+
+## 9. Privacidad y almacenamiento
+
+- La información académica de la sesión se mantiene en memoria temporal de la pestaña.
+- No se usa una base de datos de alumnos ni almacenamiento permanente para los datos de la sesión.
+- Recargar, cerrar la pestaña o pulsar **Finalizar sesión y borrar** elimina los datos temporales que no se hayan exportado.
+- El service worker almacena recursos estáticos de la aplicación para facilitar la carga; no está diseñado para guardar listas, trabajos, asistencias ni calificaciones.
+- Las bibliotecas, modelos de IA y datos de OCR pueden descargarse de proveedores externos/CDN. Esto no significa que los archivos de alumnos se envíen a esos proveedores.
+- Las búsquedas externas solo se realizan cuando el docente abre el enlace de búsqueda generado. No incluir datos personales de estudiantes en esas búsquedas.
+- No subir listas reales, trabajos, asistencias ni documentos con datos personales a los repositorios públicos.
+
+**Importante:** exporta calificaciones, reportes y el banco de evidencias que necesites conservar antes de recargar o cerrar la aplicación.
+
+## 10. Arquitectura y archivos principales
+
+### Repositorio de desarrollo (fuente) `aula-inteligente`
+
+| Archivo | Responsabilidad |
+|---|---|
+| `public/index.html` | Interfaz, navegación, lógica principal del navegador, lectura y evaluación. |
+| `public/features.js` | Comparador, evidencias, tutor, generador, examen y banco de evidencias. |
+| `public/syllabus.js` | Temario y dosificación. |
+| `public/ai-worker.js` | Worker de WebLLM para el modelo local. |
+| `public/manifest.webmanifest` | Nombre, icono y configuración instalable de la PWA. |
+| `public/app-icon.svg` | Icono de la aplicación. |
+| `public/sw.js` | Caché de recursos estáticos y soporte de carga de la aplicación. |
+| `.github/workflows/deploy-pages.yml` | Publicación automática de la carpeta `public` en el repositorio web. |
+| `server.js`, `package.json` | Entorno Node.js de referencia/desarrollo local; no es requisito del sitio público. |
+
+### Este repositorio: publicación `aula-inteligente-web`
+
+Contiene la copia estática que GitHub Pages sirve desde la raíz del repositorio: `index.html`, `features.js`, `syllabus.js`, `ai-worker.js`, `manifest.webmanifest`, `app-icon.svg` y `sw.js`.
+
+## 11. Publicación y actualización
+
+El repositorio de desarrollo publica los archivos estáticos mediante GitHub Actions:
+
+1. Se modifica el código en `aula-inteligente`, rama `main`.
+2. El workflow copia los archivos de `public/` al artefacto de GitHub Pages.
+3. GitHub Pages publica la versión del repositorio `aula-inteligente-web`.
+4. El sitio queda disponible en la URL pública.
+
+Los cambios de interfaz, módulos, manifiesto, icono y service worker están incluidos en los disparadores del workflow. Si la publicación no aparece, revisar la pestaña **Actions** del repositorio de desarrollo y del repositorio público.
+
+### Ejecutar la versión Node.js de referencia
+
+En un entorno con Node.js 22:
+
+```bash
+npm install
+npm start
+```
+
+Esto inicia el servidor definido en `server.js`. La ruta pública de GitHub Pages no necesita este servidor ni Render.
+
+## 12. Historial de mejoras
+
+### 30 de noviembre de 2026 — Adaptación multiplataforma y PWA
+- Se reorganizó la navegación para que en teléfonos utilice un menú vertical desplegable.
+- Se mejoraron los puntos de quiebre para computadora, tablet y teléfono.
+- Se ajustaron formularios, controles táctiles, tablas, vistas previas NEMAX y documentos de examen para pantallas estrechas.
+- Se añadieron metadatos de instalación, manifiesto PWA e icono.
+- Se añadió service worker para recursos estáticos de la aplicación.
+- Se selecciona Qwen3.5 2B inicialmente en dispositivos táctiles y se muestra un aviso de compatibilidad WebGPU.
+- Se actualizó el workflow para publicar los nuevos archivos de instalación y caché.
+
+### Mejoras funcionales ya integradas
+- Evaluación con reglas institucionales 50/20/30 y parciales S1–S11.
+- Extracción de rúbricas y penalizaciones.
+- Lectura de archivos y OCR cuando los recursos lo permiten.
+- Identificación de alumnos en entregas.
+- Importación de asistencia y puntos extra.
+- Modo Normal y modo Duro.
+- Evidencia verificable, similitud, tutor IA, generador de actividades, modo examen y banco de evidencias.
+- Lectura de temarios y propuesta de dosificación.
+
+## 13. Criterios de uso responsable
+
+AULA es una herramienta de apoyo, no sustituye la revisión del docente. El docente debe:
+- Confirmar la identidad del alumno y la materia/grupo correctos.
+- Revisar la extracción de rúbricas, instrucciones y penalizaciones.
+- Validar evidencias, calificaciones y retroalimentación antes de publicarlas.
+- Tratar las alertas de similitud como indicios que requieren investigación.
+- No afirmar plagio solo por falta de bibliografía o por una coincidencia textual aislada.
+- Revisar los exámenes y actividades generados antes de entregarlos a los estudiantes.
+
+---
+
+**Proyecto docente:** AULA INTELIGENTE  
+**Publicación:** GitHub Pages  
+**Motor de IA local:** Qwen3.5 / WebLLM / WebGPU  
+**Datos académicos:** sesión temporal en el navegador
