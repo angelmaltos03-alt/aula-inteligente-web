@@ -317,7 +317,11 @@ bind("generateActivity","click",async()=>{
     const total=criteria.reduce((sum,c)=>sum+Math.max(0,Number(c.points)||0),0);
     if(total<=0)throw new Error("La rúbrica no tiene valores de puntos válidos.");
     let sum=0;
-    criteria=criteria.map((c,index)=>({...c,points:index===criteria.length-1?Math.round((50-sum)*100)/100:Math.round((Math.max(0,Number(c.points)||0)*50/total)*100)/100}));
+    criteria=criteria.map((c,index)=>{
+      const points=index===criteria.length-1?Math.round((50-sum)*100)/100:Math.round((Math.max(0,Number(c.points)||0)*50/total)*100)/100;
+      sum+=points;
+      return {...c,points};
+    });
     response.rubric=criteria;
     response.title=response.title||"Actividad: "+topic;
     response.objective=response.objective||"Aplicar los conceptos principales del tema "+topic+".";
@@ -369,7 +373,7 @@ function renderExam(){
   $f("examTitle").textContent=featureState.exam.title+" · Versión "+variant.letter;
   $f("examMeta").textContent=featureState.exam.subject+" · "+featureState.exam.topic+" · "+featureState.exam.duration+" · "+variant.questions.length+" reactivos";
   const questionHtml=variant.questions.map((question,index)=>{
-    const opts=question.options.map((option,oi)=>'<li>'+String.fromCharCode(65+oi)+') '+escapeF(option)+'</li>').join("");
+    const opts=question.options.map(option=>'<li>'+escapeF(option)+'</li>').join("");
     return '<div class="exam-question"><b>'+ (index+1)+'. '+escapeF(question.question)+'</b><ol type="A">'+opts+'</ol></div>';
   }).join("");
   $f("examPrintArea").innerHTML='<h2>'+escapeF(featureState.exam.title)+' · Versión '+variant.letter+'</h2><div class="exam-instructions">Nombre: ____________________________________ &nbsp; Fecha: _______________<br>Materia: '+escapeF(featureState.exam.subject)+' &nbsp; Tiempo: '+escapeF(featureState.exam.duration)+'<hr></div>'+questionHtml;
