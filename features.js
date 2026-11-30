@@ -68,7 +68,7 @@ const featureMarkup = [
 '<div class="actions"><button class="primary" id="runTutor">Iniciar tutoría personalizada</button><span class="muted" id="tutorStatus">Requiere el modelo local preparado y un alumno seleccionado.</span></div>',
 '<div id="tutorResponse"></div></div></section>',
 '<section id="generator" class="panel"><div class="card">',
-'<h1>Generador inteligente de actividades</h1><p class="sub">Diseña una actividad completa a partir de la materia y el tema. La IA propone instrucciones, entregables y una rúbrica de 50 puntos lista para revisar.</p>',
+'<h1>Generador de rúbricas / actividades NEMAX</h1><p class="sub">Genera el documento institucional completo que se entrega al alumno. En este formato, la rúbrica es la actividad: objetivo general y específico, habilidades, instrucciones, producto y criterios de evaluación sobre 50 puntos.</p>',
 '<div class="fields"><div class="field"><label for="genSubject">Asignatura</label><input id="genSubject" placeholder="Ej. Desarrollo Organizacional"></div><div class="field"><label for="genTopic">Tema o unidad</label><input id="genTopic" placeholder="Ej. Modelos de intervención en D.O."></div>',
 '<div class="field"><label for="genTeacher">Docente</label><input id="genTeacher" placeholder="Nombre del docente"></div><div class="field"><label for="genAcademy">Academia</label><input id="genAcademy" value="INGENIERÍA"></div>',
 '<div class="field"><label for="genCareer">Carrera</label><input id="genCareer" placeholder="Ej. Ingeniería en Sistemas"></div><div class="field"><label for="genTerm">Cuatrimestre</label><input id="genTerm" placeholder="Ej. 4.º"></div>',
@@ -316,9 +316,11 @@ function applyGeneratedActivity(item){
   const phases=asArray(item.steps).map((step,index)=>(index+1)+". "+step).join("\n");
   const requirements=asArray(item.requirements).map(step=>"• "+step).join("\n");
   const materials=asArray(item.materials).map(step=>"• "+step).join("\n");
-  const summary="OBJETIVO GENERAL\n"+String(item.objective||"")+"\n\nINSTRUCCIONES\n"+String(item.instructions||"");
+  const specificObjective=String(item.objectiveSpecific||item.learningOutcome||$f("genSpecificObjective").value||"");
+  const skills=String(item.skills||$f("genSkills").value||"");
+  const summary="OBJETIVO GENERAL\n"+String(item.objective||"")+"\n\nOBJETIVO ESPECÍFICO\n"+specificObjective+"\n\nHABILIDADES A DESARROLLAR\n"+skills+"\n\nINSTRUCCIONES\n"+String(item.instructions||"");
   const context={
-    activityTitle:String(item.title||""),objectiveGeneral:String(item.objective||""),objectiveSpecific:String(item.objectiveSpecific||item.learningOutcome||""),
+    activityTitle:String(item.title||""),objectiveGeneral:String(item.objective||""),objectiveSpecific:specificObjective,skills,
     instructions:String(item.instructions||""),activities:phases,expectedProduct:String(item.product||""),
     caseAnalysis:String(item.casePrompt||""),conclusions:String(item.closingReflection||""),
     bibliography:String(item.referenceRequirement||""),documentRequirements:requirements+"\n"+materials,
@@ -332,7 +334,7 @@ function applyGeneratedActivity(item){
   };
   db.activity.title=String(item.title||"Actividad generada");
   db.activity.summary=summary;
-  db.activity.deliverables=[ "OBJETIVO GENERAL",String(item.objective||""),"INSTRUCCIONES",String(item.instructions||""),"ACTIVIDADES A DESARROLLAR",phases,"PRODUCTO / ENTREGABLE",String(item.product||""),"REQUISITOS DEL DOCUMENTO",requirements,"MATERIALES",materials ];
+  db.activity.deliverables=[ "OBJETIVO GENERAL",String(item.objective||""),"OBJETIVO ESPECÍFICO",specificObjective,"HABILIDADES A DESARROLLAR",skills,"INSTRUCCIONES",String(item.instructions||""),"ACTIVIDADES A DESARROLLAR",phases,"PRODUCTO / ENTREGABLE",String(item.product||""),"REQUISITOS DEL DOCUMENTO",requirements,"MATERIALES",materials ];
   db.activity.context=context;
   db.activity.rubric=rubric;
   db.activity.sourceRubricTotal=50;
@@ -363,7 +365,7 @@ bind("generateActivity","click",async()=>{
       duration:$f("genDuration").value,preferred_product:$f("genProduct").value,
       complexity:$f("genDifficulty").value,learning_outcome:$f("genLearning").value.trim(),objective_specific:$f("genSpecificObjective").value.trim(),skills:$f("genSkills").value.trim(),
       rubric_constraints:{minimum_criteria:4,maximum_criteria:6,total_points:50,columns:["No.","Concepto","Criterios","Valor","Obtiene"],observable_descriptors:true},
-      output_schema:{title:"",objective:"",objectiveSpecific:"",skills:"",learningOutcome:"",instructions:"",steps:[""],product:"",requirements:[""],materials:[""],casePrompt:"",closingReflection:"",referenceRequirement:"",teacherNotes:"",rubric:[{criterion:"",description:"",points:10}]}
+      output_schema:{title:"",objective:"",objectiveSpecific:"",skills:"",learningOutcome:"",instructions:"",steps:[""],product:"",requirements:[""],materials:[""],casePrompt:"",closingReflection:"",referenceRequirement:"",teacherNotes:"",rubric:[{criterion:"concepto evaluado",description:"descripción observable del desempeño y evidencia solicitada",points:10}]}
     };
     const response=await requestLocalLLMJson(payload,1500,FEATURE_GENERATOR_SYSTEM);
     let criteria=asArray(response.rubric).filter(c=>String(c.criterion||"").trim());
@@ -385,7 +387,7 @@ bind("generateActivity","click",async()=>{
     response.skills=response.skills||$f("genSkills").value.trim();
     response.product=response.product||$f("genProduct").value;
     response.steps=asArray(response.steps);response.requirements=asArray(response.requirements);response.materials=asArray(response.materials);
-    response.sourceText="NOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\n"+criteria.map(c=>c.criterion+" | "+c.description+" | "+c.points).join("\n");
+    response.sourceText="INSTITUTO UNIVERSITARIO DEL NORTE\nRÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX\n\nNOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nOBJETIVO ESPECÍFICO\n"+response.objectiveSpecific+"\n\nHABILIDADES A DESARROLLAR\n"+response.skills+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\nNo. | Concepto | Criterios | Valor | Obtiene\n"+criteria.map((c,index)=>(index+1)+" | "+c.criterion+" | "+c.description+" | "+c.points+" | ").join("\n")+"\n\nOBSERVACIONES INDICADAS POR EL ASESOR\n";
     featureState.generated=response;renderGeneratedActivityPreview(response);
     $f("generatorStatus").textContent="Actividad lista. La rúbrica suma 50 puntos.";
   }catch(error){$f("generatorStatus").textContent="No se pudo generar: "+error.message;}
