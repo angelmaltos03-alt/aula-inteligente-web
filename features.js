@@ -923,6 +923,28 @@ function examOutputTokenBudget(payload,questionCount){
  }
  return Math.max(650,Math.min(desiredTokens,availableTokens));
 }
+async function requestExamJsonWithFallback(payload,questionCount){
+ const base=payload.course_context||{};
+ const attempts=[
+  payload,
+  {...payload,topics:compactExamTopicText(payload.topics,1050),course_context:{...base,learning_purpose:String(base.learning_purpose||"").slice(0,180)}},
+  {...payload,topics:compactExamTopicText(payload.topics,550),course_context:{subject:String(base.subject||"").slice(0,80),course_code:String(base.course_code||"").slice(0,30),term:String(base.term||"").slice(0,45)}},
+  {...payload,topics:compactExamTopicText(payload.topics,300),course_context:null}
+ ];
+ let lastError=null;
+ for(let index=0;index<attempts.length;index++){
+  try{
+   if(index>0)$("examStatus").textContent="Ajustando el contexto del temario para la ventana de Qwen (intento "+(index+1)+"/"+attempts.length+")...";
+   const maxTokens=examOutputTokenBudget(attempts[index],questionCount);
+   return await requestLocalLLMJson(attempts[index],maxTokens,FEATURE_EXAM_SYSTEM);
+  }catch(error){
+   lastError=error;
+   const message=describeLocalLLMError(error);
+   if(!/ContextWindowSizeExceededError|Prompt tokens exceed context window|context window size/i.test(message))throw error;
+  }
+ }
+ throw new Error("Qwen rechazó incluso el contexto reducido. Recarga la aplicación y vuelve a preparar el modelo local. Detalle: "+describeLocalLLMError(lastError));
+}
 bind("generateExam","click",async()=>{
   try{ensureModel();}catch(error){return alert(error.message);}
   const subject=$f("examSubject").value.trim();
@@ -961,9 +983,9 @@ bind("generateExam","click",async()=>{
         instructions:opportunity==="second"
           ?"Crea una evaluación equivalente en cobertura, nivel, extensión y dificultad a la primera oportunidad, pero con reactivos, casos, datos y distractores diferentes. No reutilices ni parafrasees preguntas de la primera oportunidad."
           :"Crea la primera oportunidad del examen ordinario, con reactivos originales y cobertura equilibrada del temario.",
-        ...(opportunity==="second"&&firstQuestions.length?{questions_to_avoid:firstQuestions.map(q=>String(q.question||"").slice(0,65)).slice(0,count)}:{})
+        ...(opportunity==="second"&&firstQuestions.length?{questions_to_avoid:firstQuestions.slice(0,8).map(q=>String(q.question||"").slice(0,65))}:{})
       };
-      const response=await requestLocalLLMJson(payload,examOutputTokenBudget(payload,count),FEATURE_EXAM_SYSTEM);
+      const response=await requestExamJsonWithFallback(payload,count);
       let questions=cleanExamQuestions(response.questions,requestedType);
       if(opportunity==="second"&&firstQuestions.length){
         const firstSet=new Set(firstQuestions.map(question=>norm(question.question)));
