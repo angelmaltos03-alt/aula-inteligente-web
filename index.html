@@ -832,7 +832,14 @@ async function extractTextInBrowser(file,onProgress=null){
     const page=await pdf.getPage(n);
     try{
      const content=await page.getTextContent();
-     const pageText=content.items.map(item=>item.str||"").join(" ").replace(/\s+/g," ").trim();
+     const textLines=[];
+     for(const item of content.items){
+      const value=String(item.str||"").trim();if(!value)continue;
+      const y=Array.isArray(item.transform)?Number(item.transform[5]):null,previous=textLines[textLines.length-1];
+      if(previous&&y!==null&&previous.y!==null&&Math.abs(previous.y-y)<=2.5)previous.parts.push(item);
+      else textLines.push({y,parts:[item]});
+     }
+     const pageText=textLines.map(line=>line.parts.slice().sort((a,b)=>(Number(a.transform?.[4])||0)-(Number(b.transform?.[4])||0)).map(item=>item.str||"").join(" ").replace(/\s+/g," ").trim()).filter(Boolean).join("\n");
      if(pageText){pages.push("PÁGINA "+n+"\n"+pageText);totalChars+=pageText.length;}
     }finally{page.cleanup();}
    }
