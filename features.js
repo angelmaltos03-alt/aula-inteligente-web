@@ -38,7 +38,7 @@ const ensureModel = () => {
   if (!localModelReady()) throw new Error("Primero prepara Qwen3.5 en el Panel docente. Estas herramientas usan la misma IA local.");
 };
 const FEATURE_TUTOR_SYSTEM = "Eres un tutor académico universitario en español. Acompaña al estudiante con paciencia, claridad y exigencia. Usa la consigna, rúbrica, retroalimentación y fragmentos del trabajo proporcionados. No inventes contenido que no esté en el contexto. No redactes el trabajo completo para que lo entregue como propio; guía con explicaciones, pasos, preguntas y ejercicios. Distingue hechos de sugerencias. Devuelve únicamente JSON válido.";
-const FEATURE_GENERATOR_SYSTEM = "Eres diseñador instruccional universitario del Instituto Universitario del Norte. Genera una actividad con estructura NEMAX: nombre de actividad, objetivo general, objetivo específico, habilidades a desarrollar, instrucciones y tabla de evaluación con columnas número, concepto, criterios, valor y obtiene. La rúbrica tendrá de 4 a 6 criterios y sus valores sumarán exactamente 50 puntos. Cada criterio debe ser observable y verificable, estar redactado en lenguaje claro y describir qué evidencia demostrará el estudiante. No inventes datos de docente, carrera, cuatrimestre, sección, turno, fecha ni lugar; usa los datos que proporcione el docente y deja vacío lo que falte. Devuelve únicamente JSON válido.";
+const FEATURE_GENERATOR_SYSTEM = "Eres diseñador instruccional universitario del Instituto Universitario del Norte. Diseña una actividad NEMAX a partir del temario y del producto esperado seleccionado por el docente. Entrega por separado: objective (objetivo general de la actividad), learningOutcome (aprendizaje esperado), objectiveSpecific (desempeño específico observable) y skills (habilidades concretas). Estos cuatro campos no son sinónimos ni deben mezclarse. Alinea cada uno con el contenido del temario y con preferred_product; por ejemplo, una investigación técnica requiere indagar, contrastar fuentes y elaborar conclusiones; un estudio de caso requiere analizar una situación y justificar decisiones; una presentación requiere sintetizar y comunicar resultados. Respeta el producto seleccionado; nunca lo sustituyas. Si el formulario ya incluye objetivo, aprendizaje esperado, objetivo específico o habilidades, consérvalos y construye las instrucciones y la rúbrica alrededor de ellos. No agregues datos administrativos que estén vacíos. La rúbrica tendrá de 4 a 6 criterios observables y verificables cuyos puntos sumen exactamente 50. Devuelve únicamente JSON válido.";
 const FEATURE_EXAM_SYSTEM = "Eres un especialista en evaluación universitaria. Genera preguntas claras en español, con una sola respuesta correcta y distractores plausibles. Evita ambigüedades, preguntas capciosas y respuestas que dependan de información no incluida en el temario. En opción múltiple entrega cuatro opciones distintas y correct_answer debe coincidir literalmente con una. En verdadero/falso usa Verdadero o Falso. Devuelve únicamente JSON válido.";
 const nav = document.querySelector(".tabs");
 nav.insertAdjacentHTML("beforeend",
@@ -76,9 +76,10 @@ const featureMarkup = [
 '<div class="field"><label for="genCareer">Carrera INSUNTE</label><select id="genCareer"><option value="">Selecciona carrera</option></select></div><div class="field"><label for="genTerm">Cuatrimestre</label><select id="genTerm"><option value="">Selecciona cuatrimestre</option><option value="1">1.º Cuatrimestre</option><option value="2">2.º Cuatrimestre</option><option value="3">3.º Cuatrimestre</option><option value="4">4.º Cuatrimestre</option><option value="5">5.º Cuatrimestre</option><option value="6">6.º Cuatrimestre</option><option value="7">7.º Cuatrimestre</option><option value="8">8.º Cuatrimestre</option><option value="9">9.º Cuatrimestre</option></select></div>',
 '<div class="field"><label for="genSection">Sección</label><select id="genSection"><option value="">Selecciona sección</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option></select></div><div class="field"><label for="genShift">Turno</label><select id="genShift"><option value="">Selecciona modalidad</option><option value="sabatino">Ejecutivo Sabatino</option><option value="dominical">Ejecutivo Dominical</option></select><small class="muted">Catálogo institucional de 11 programas. La apertura por campus y modalidad debe confirmarse con Control Escolar.</small></div>',
 '<div class="field"><label for="genDueDate">Fecha de entrega</label><input id="genDueDate" type="date"></div><div class="field"><label for="genDeliveryPlace">Lugar de entrega</label><input id="genDeliveryPlace" placeholder="Ej. Plataforma / aula"></div>',
-'<div class="field"><label for="genLevel">Nivel / semestre</label><input id="genLevel" placeholder="Ej. Licenciatura, 4.º semestre"></div><div class="field"><label for="genDuration">Duración estimada</label><select id="genDuration"><option>60 minutos</option><option selected>90 minutos</option><option>2 horas</option><option>Una semana</option><option>Dos semanas</option></select></div>',
+'<div class="field"><label for="genLevel">Nivel / semestre</label><input id="genLevel" placeholder="Ej. Licenciatura, 4.º semestre"></div><div class="field"><label for="genDuration">Duración estimada</label><select id="genDuration"><option value="" selected>Sin especificar</option><option>60 minutos</option><option>90 minutos</option><option>2 horas</option><option>Una semana</option><option>Dos semanas</option></select></div>',
 '<div class="field"><label for="genProduct">Producto esperado</label><select id="genProduct"><option>Investigación técnica</option><option>Estudio de caso</option><option>Presentación y exposición</option><option>Mapa conceptual o comparativo</option><option>Proyecto aplicado</option><option>Reporte escrito</option></select></div><div class="field"><label for="genDifficulty">Complejidad</label><select id="genDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div>',
-'<div class="field wide"><label for="genLearning">Objetivo general / aprendizaje esperado</label><textarea id="genLearning" rows="2" placeholder="Qué debe alcanzar la actividad."></textarea></div>',
+'<div class="field wide"><label for="genObjective">Objetivo general</label><textarea id="genObjective" rows="2" placeholder="Se formulará con base en el temario y el producto esperado."></textarea></div>',
+'<div class="field wide"><label for="genLearning">Aprendizaje esperado</label><textarea id="genLearning" rows="2" placeholder="Qué demostrará o comprenderá el estudiante al finalizar."></textarea></div>',
 '<div class="field wide"><label for="genSpecificObjective">Objetivo específico</label><textarea id="genSpecificObjective" rows="2" placeholder="Desempeño concreto que debe demostrar el alumno."></textarea></div>',
 '<div class="field wide"><label for="genSkills">Habilidades a desarrollar</label><textarea id="genSkills" rows="2" placeholder="Ej. Análisis, investigación, resolución de problemas..."></textarea></div></div>',
 '<button class="primary" id="generateActivity">Generar actividad con IA local</button><span class="muted" id="generatorStatus"></span><div id="generatedActivityPreview"></div>',
@@ -228,7 +229,7 @@ function loadSyllabusIntoField(fieldId,partialId,statusId){
 bind("loadGenSyllabus","click",()=>loadSyllabusIntoField("genTopic","genPartial","genSyllabusStatus"));
 bind("loadExamSyllabus","click",()=>loadSyllabusIntoField("examTopic","examPartial","examSyllabusStatus"));
 
-const COURSE_SYLLABUS_SYSTEM="Eres un lector académico experto de programas de asignatura universitarios. Extrae únicamente información que aparezca en el documento. Conserva la numeración, títulos, temas y subtemas originales. Identifica denominación de la asignatura, clave, cuatrimestre/semestre, fines de aprendizaje, temas y subtemas, actividades bajo conducción académica, actividades independientes y criterios de evaluación con sus porcentajes tal como aparecen. No inventes información ausente. Para cada tema/subtema incluye un fragmento textual breve de origen. Además propone, solo como recomendación docente y sin afirmar que el documento lo establece, un parcial sugerido del 1 al 3 para cada tema, procurando una distribución razonable. Devuelve únicamente JSON válido.";
+const COURSE_SYLLABUS_SYSTEM="Eres un lector académico y diseñador instruccional universitario. Distingue con rigor los datos textuales del documento y las propuestas pedagógicas que se te solicitan. Extrae solo si aparecen explícitamente: asignatura, clave, carrera, academia, docente, cuatrimestre/semestre, sección, turno, fecha de entrega, lugar de entrega, nivel académico y duración. Si un dato administrativo no aparece, devuelve cadena vacía; nunca lo deduzcas, supongas ni uses valores predeterminados. Copia en learning_purpose el texto de fines de aprendizaje o formación si existe, conservando su sentido y sin inventarlo. Conserva la numeración, títulos, temas, subtemas, actividades guiadas e independientes y criterios de evaluación con sus porcentajes. Para cada tema incluye evidencia textual breve. Usa el producto esperado seleccionado por el docente para formular propuestas diferentes y alineadas: objetivo general de la actividad, aprendizaje esperado, objetivo específico y habilidades a desarrollar. Si hay fines de aprendizaje en el documento, úsalos como base; los objetivos de actividad deben ser observables y coherentes con el producto, no simples copias del temario. No cambies ni recomiendes otro producto. No inventes duración, complejidad, fechas, academia, carrera, turno ni datos ausentes. Para cada tema sugiere un parcial del 1 al 3 como propuesta docente, no como dato oficial. Devuelve únicamente JSON válido.";
 function syllabusReadError(error){
  if(error instanceof Error&&error.message)return error.message;
  if(typeof error==="string"&&error.trim())return error;
@@ -240,7 +241,7 @@ function syllabusReadError(error){
  }
  return "Error interno sin mensaje. Comprueba si el PDF está protegido, dañado o vacío; intenta volver a exportarlo como PDF.";
 }
-async function readCourseSyllabusPdf(file,onProgress=null){
+async function readCourseSyllabusPdf(file,onProgress=null,options={}){
  if(!file)throw new Error("Selecciona el PDF del temario.");
  if((file.name.split(".").pop()||"").toLowerCase()!=="pdf"&&file.type!=="application/pdf")throw new Error("Este cargador acepta PDF. Convierte el archivo a PDF antes de subirlo.");
  let extracted;
@@ -252,10 +253,11 @@ async function readCourseSyllabusPdf(file,onProgress=null){
  if(typeof onProgress==="function")onProgress("3/3 · Texto extraído. Qwen3.5 está identificando unidades, objetivos y actividades...");
  const excerpt=source.length>20000?source.slice(0,12000)+"\n\n[Fragmento intermedio omitido]\n\n"+source.slice(-7000):source;
  const payload={
-  task:"Extrae la estructura académica del temario adjunto. No alteres títulos, numeración, secuencia ni porcentajes. Identifica carrera, cuatrimestre, sección, turno, nivel/semestre y fecha o lugar de entrega SOLO si aparecen explícitamente. Propón duración, producto esperado y complejidad como recomendaciones editables coherentes con el temario. Genera varias opciones concretas y distintas de objetivo general/aprendizaje esperado, objetivo específico y habilidades a desarrollar, siempre derivadas del contenido. Separa datos explícitos y recomendaciones inferidas. Recomienda una distribución tentativa entre P1, P2 y P3, distinguiéndola del contenido original.",
+  task:"Lee el temario completo y extrae todos los datos respaldados por el documento. Los campos administrativos deben quedar vacíos cuando no estén escritos explícitamente. Conserva los fines de aprendizaje originales. A partir de los temas, fines de aprendizaje y actividades del curso, genera propuestas para objetivo general, aprendizaje esperado, objetivo específico y habilidades, adaptadas al producto esperado elegido por el docente. No inventes datos de grupo, docente, turno, fechas, lugar, nivel ni duración. El producto esperado seleccionado es una instrucción del docente: respétalo y no lo sustituyas.",
+  preferred_product:String(options.preferredProduct||""),
   source_file:file.name,source_text:excerpt,
   output_schema:{
-   subject:"",course_code:"",career:"",academic_level:"",term:"",section:"",shift:"",due_date:"",delivery_place:"",duration_recommendation:"",product_recommendation:"",complexity_recommendation:"",learning_purpose:"",objective_options:[""],specific_objective_options:[""],skills_options:[""],
+   subject:"",course_code:"",career:"",academy:"",teacher:"",academic_level:"",term:"",section:"",shift:"",due_date:"",delivery_place:"",duration_recommendation:"",product_recommendation:"",complexity_recommendation:"",learning_purpose:"",objective_options:[""],learning_outcome_options:[""],specific_objective_options:[""],skills_options:[""],
    units:[{number:"1",title:"",topics:[{title:"1.1 Fundamentos",description:"",source_evidence:"",suggested_partial:1}]}],
    guided_activities:[""],independent_activities:[""],
    course_assessment_criteria:[{name:"",weight_percent:null,source_evidence:""}],
@@ -277,9 +279,9 @@ async function readCourseSyllabusPdf(file,onProgress=null){
  if(!flatTopics.length)throw new Error("No se identificaron unidades o temas. Comprueba que el PDF sea el programa/temario de la asignatura.");
  return {
   fileName:file.name,sourceText:source,sourceExcerpt:excerpt,
-  career:String(parsed.career||""),section:String(parsed.section||""),shift:String(parsed.shift||""),dueDate:String(parsed.due_date||""),deliveryPlace:String(parsed.delivery_place||""),
+  career:String(parsed.career||""),academy:String(parsed.academy||""),teacher:String(parsed.teacher||""),section:String(parsed.section||""),shift:String(parsed.shift||""),dueDate:String(parsed.due_date||""),deliveryPlace:String(parsed.delivery_place||""),
   durationRecommendation:String(parsed.duration_recommendation||""),productRecommendation:String(parsed.product_recommendation||""),complexityRecommendation:String(parsed.complexity_recommendation||""),
-  objectiveOptions:asArray(parsed.objective_options).map(String).filter(Boolean),specificObjectiveOptions:asArray(parsed.specific_objective_options).map(String).filter(Boolean),skillsOptions:asArray(parsed.skills_options).map(String).filter(Boolean),
+  objectiveOptions:asArray(parsed.objective_options).map(String).filter(Boolean),learningOutcomeOptions:asArray(parsed.learning_outcome_options).map(String).filter(Boolean),specificObjectiveOptions:asArray(parsed.specific_objective_options).map(String).filter(Boolean),skillsOptions:asArray(parsed.skills_options).map(String).filter(Boolean),
   subject:String(parsed.subject||""),courseCode:String(parsed.course_code||""),
   academicLevel:String(parsed.academic_level||""),term:String(parsed.term||""),
   learningPurpose:String(parsed.learning_purpose||""),
@@ -308,8 +310,9 @@ function renderCourseSyllabusPdfPreview(slot){
   (syllabus.guidedActivities.length?'<details><summary>Actividades bajo conducción académica ('+syllabus.guidedActivities.length+')</summary><ul>'+syllabus.guidedActivities.map(x=>'<li>'+escapeF(x)+'</li>').join("")+'</ul></details>':"")+
   (syllabus.independentActivities.length?'<details><summary>Actividades independientes ('+syllabus.independentActivities.length+')</summary><ul>'+syllabus.independentActivities.map(x=>'<li>'+escapeF(x)+'</li>').join("")+'</ul></details>':"")+
   evaluation+
-  (slot==="activity"?'<div class="feature-card"><b>Opciones sugeridas a partir del temario</b>'+
-   '<label>Objetivo general / aprendizaje esperado</label><select data-syllabus-choice="learning"><option value="">Selecciona una propuesta</option>'+syllabus.objectiveOptions.map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select>'+
+  (slot==="activity"?'<div class="feature-card"><b>Propuestas para la actividad según el producto esperado</b>'+
+   '<label>Objetivo general</label><select data-syllabus-choice="objective"><option value="">Selecciona una propuesta</option>'+syllabus.objectiveOptions.map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select>'+
+   '<label>Aprendizaje esperado</label><select data-syllabus-choice="learning"><option value="">Selecciona una propuesta</option>'+[...(syllabus.learningPurpose?[syllabus.learningPurpose]:[]),...syllabus.learningOutcomeOptions].map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select>'+
    '<label>Objetivo específico</label><select data-syllabus-choice="specific"><option value="">Selecciona una propuesta</option>'+syllabus.specificObjectiveOptions.map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select>'+
    '<label>Habilidades a desarrollar</label><select data-syllabus-choice="skills"><option value="">Selecciona una propuesta</option>'+syllabus.skillsOptions.map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select></div>':"")+
   '<button type="button" class="secondary" data-use-course-syllabus="'+slot+'">Usar temas seleccionados en '+(slot==="activity"?"la rúbrica":"el examen")+'</button></div>';
@@ -318,7 +321,8 @@ function renderCourseSyllabusPdfPreview(slot){
  }));
  target.querySelector("[data-use-course-syllabus]")?.addEventListener("click",()=>applyCourseSyllabusToForm(slot));
  target.querySelectorAll("[data-syllabus-choice]").forEach(select=>select.addEventListener("change",()=>{
-  const map={learning:["genLearning",syllabus.objectiveOptions],specific:["genSpecificObjective",syllabus.specificObjectiveOptions],skills:["genSkills",syllabus.skillsOptions]};
+  const learningOptions=[...(syllabus.learningPurpose?[syllabus.learningPurpose]:[]),...syllabus.learningOutcomeOptions];
+  const map={objective:["genObjective",syllabus.objectiveOptions],learning:["genLearning",learningOptions],specific:["genSpecificObjective",syllabus.specificObjectiveOptions],skills:["genSkills",syllabus.skillsOptions]};
   const item=map[select.dataset.syllabusChoice];if(item&&select.value!=="")$f(item[0]).value=item[1][Number(select.value)]||"";
  }));
 }
@@ -354,16 +358,20 @@ function applyCourseSyllabusToForm(slot){
  if(slot==="activity"){
   const setIfBlank=(id,value)=>{const el=$f(id);if(el&&value&&!String(el.value||"").trim())el.value=value;};
   setInsunteCareerFromText("genCareer",syllabus.career);
-  const detectedAcademy=academyForCareer($f("genCareer").value);if(detectedAcademy)$f("genAcademy").value=detectedAcademy;
   populateInsunteCareerSelect("genCareer","genShift","genAcademy");
+  if(syllabus.academy&&$f("genAcademy")){
+   const academyOption=Array.from($f("genAcademy").options).find(option=>option.value.toLowerCase()===syllabus.academy.toLowerCase()||option.textContent.trim().toLowerCase()===syllabus.academy.toLowerCase());
+   if(academyOption)$f("genAcademy").value=academyOption.value;
+  }
   setAcademicTermFromText("genTerm",syllabus.term);
   setShiftFromText("genShift",syllabus.shift);
   populateInsunteCareerSelect("genCareer","genShift","genAcademy");
-  setIfBlank("genSection",syllabus.section);setIfBlank("genDueDate",syllabus.dueDate);setIfBlank("genDeliveryPlace",syllabus.deliveryPlace);setIfBlank("genLevel",syllabus.academicLevel);
+  setIfBlank("genTeacher",syllabus.teacher);setIfBlank("genSection",syllabus.section);setIfBlank("genDueDate",syllabus.dueDate);setIfBlank("genDeliveryPlace",syllabus.deliveryPlace);setIfBlank("genLevel",syllabus.academicLevel);
   if(syllabus.durationRecommendation&&$f("genDuration"))$f("genDuration").value=syllabus.durationRecommendation;
-  if(syllabus.productRecommendation&&$f("genProduct"))$f("genProduct").value=syllabus.productRecommendation;
   if(syllabus.complexityRecommendation&&$f("genDifficulty"))$f("genDifficulty").value=syllabus.complexityRecommendation;
-  if(!$f("genLearning").value.trim()&&syllabus.learningPurpose)$f("genLearning").value=syllabus.learningPurpose;
+  if(!$f("genObjective").value.trim()&&syllabus.objectiveOptions[0])$f("genObjective").value=syllabus.objectiveOptions[0];
+  const learningExpected=syllabus.learningPurpose||syllabus.learningOutcomeOptions[0]||"";
+  if(!$f("genLearning").value.trim()&&learningExpected)$f("genLearning").value=learningExpected;
   if(!$f("genSpecificObjective").value.trim()&&syllabus.specificObjectiveOptions[0])$f("genSpecificObjective").value=syllabus.specificObjectiveOptions[0];
   if(!$f("genSkills").value.trim()&&syllabus.skillsOptions[0])$f("genSkills").value=syllabus.skillsOptions[0];
  }else{
@@ -382,11 +390,11 @@ async function handleCourseSyllabusPdf(slot){
  if(!file)return alert("Selecciona el PDF del temario.");
  button.disabled=true;status.textContent="Iniciando lectura del PDF...";
  try{
-  const syllabus=await readCourseSyllabusPdf(file,message=>{status.textContent=message;});
+  const syllabus=await readCourseSyllabusPdf(file,message=>{status.textContent=message;},{preferredProduct:slot==="activity"?$f("genProduct").value:""});
   featureState.uploadedSyllabi[slot]=syllabus;
   renderCourseSyllabusPdfPreview(slot);
   if(slot==="activity")applyCourseSyllabusToForm(slot);
-  status.textContent="Temario leído. Se completaron los campos identificables; revisa las propuestas y confirma los datos inferidos.";
+  status.textContent=slot==="activity"?"Temario leído. Se cargaron la asignatura y los temas; se propusieron objetivo general, aprendizaje esperado, objetivo específico y habilidades según el producto esperado: "+$f("genProduct").value+". Los datos administrativos no encontrados se dejaron vacíos. Revisa y ajusta las propuestas.":"Temario leído. Se conservaron los datos identificados y los temas del documento.";
  }catch(error){
   status.textContent="No se pudo procesar el temario: "+syllabusReadError(error);
  }finally{button.disabled=false;}
@@ -533,7 +541,7 @@ bind("runTutor","click",async()=>{
 });
 function renderGeneratedActivityPreview(item){
   const meta={
-    teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",
+    teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim(),
     career:$f("genCareer").value.trim(),term:ACADEMIC_TERM_LABELS[$f("genTerm").value]||"",
     section:$f("genSection").value.trim(),shift:selectedOptionText("genShift"),
     dueDate:$f("genDueDate").value,deliveryPlace:$f("genDeliveryPlace").value.trim()
@@ -553,6 +561,7 @@ function renderGeneratedActivityPreview(item){
       '<tr><th>NOMBRE DEL ALUMNO</th><td></td><th>Cuatrimestre</th><td>'+escapeF(meta.term)+'</td></tr>'+
       '<tr><th>NOMBRE DE ACTIVIDAD</th><td>'+escapeF(item.title)+'</td><th>Sección</th><td>'+escapeF(meta.section)+'</td></tr>'+
       '<tr><th>OBJETIVO GENERAL</th><td>'+escapeF(item.objective)+'</td><th>Turno</th><td>'+escapeF(meta.shift)+'</td></tr>'+
+      '<tr><th>APRENDIZAJE ESPERADO</th><td colspan="3">'+escapeF(item.learningOutcome||$f("genLearning").value)+'</td></tr>'+
       '<tr><th>OBJETIVO ESPECÍFICO</th><td>'+escapeF(item.objectiveSpecific||$f("genSpecificObjective").value)+'</td><th>Actividad</th><td>'+escapeF(item.product||$f("genProduct").value)+'</td></tr>'+
       '<tr><th>HABILIDADES A DESARROLLAR</th><td>'+escapeF(item.skills||$f("genSkills").value)+'</td><th>Valor</th><td><b>50 pts.</b></td></tr>'+
       '<tr><th>FECHA DE ENTREGA</th><td colspan="3">'+escapeF(date)+'</td></tr>'+
@@ -586,25 +595,26 @@ function applyGeneratedActivity(item){
   const phases=asArray(item.steps).map((step,index)=>(index+1)+". "+step).join("\n");
   const requirements=asArray(item.requirements).map(step=>"• "+step).join("\n");
   const materials=asArray(item.materials).map(step=>"• "+step).join("\n");
-  const specificObjective=String(item.objectiveSpecific||item.learningOutcome||$f("genSpecificObjective").value||"");
+  const specificObjective=String(item.objectiveSpecific||$f("genSpecificObjective").value||"");
   const skills=String(item.skills||$f("genSkills").value||"");
-  const summary="OBJETIVO GENERAL\n"+String(item.objective||"")+"\n\nOBJETIVO ESPECÍFICO\n"+specificObjective+"\n\nHABILIDADES A DESARROLLAR\n"+skills+"\n\nINSTRUCCIONES\n"+String(item.instructions||"");
+  const learningOutcome=String(item.learningOutcome||$f("genLearning").value||"");
+  const summary="OBJETIVO GENERAL\n"+String(item.objective||"")+"\n\nAPRENDIZAJE ESPERADO\n"+learningOutcome+"\n\nOBJETIVO ESPECÍFICO\n"+specificObjective+"\n\nHABILIDADES A DESARROLLAR\n"+skills+"\n\nINSTRUCCIONES\n"+String(item.instructions||"");
   const context={
-    activityTitle:String(item.title||""),objectiveGeneral:String(item.objective||""),objectiveSpecific:specificObjective,skills,syllabusTopics:asArray(item.syllabusTopics),
+    activityTitle:String(item.title||""),objectiveGeneral:String(item.objective||""),learningOutcome,objectiveSpecific:specificObjective,skills,syllabusTopics:asArray(item.syllabusTopics),
     instructions:String(item.instructions||""),activities:phases,expectedProduct:String(item.product||""),
     caseAnalysis:String(item.casePrompt||""),conclusions:String(item.closingReflection||""),
     bibliography:String(item.referenceRequirement||""),documentRequirements:requirements+"\n"+materials,
     additionalNotes:String(item.teacherNotes||""),sourceText:String(item.sourceText||"")
   };
   db.activity.nemaxMetadata={
-    teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",
+    teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim(),
     career:$f("genCareer").value.trim(),term:ACADEMIC_TERM_LABELS[$f("genTerm").value]||"",
     section:$f("genSection").value.trim(),shift:selectedOptionText("genShift"),
     dueDate:$f("genDueDate").value,deliveryPlace:$f("genDeliveryPlace").value.trim()
   };
   db.activity.title=String(item.title||"Actividad generada");
   db.activity.summary=summary;
-  db.activity.deliverables=[ "OBJETIVO GENERAL",String(item.objective||""),"OBJETIVO ESPECÍFICO",specificObjective,"HABILIDADES A DESARROLLAR",skills,"INSTRUCCIONES",String(item.instructions||""),"ACTIVIDADES A DESARROLLAR",phases,"PRODUCTO / ENTREGABLE",String(item.product||""),"REQUISITOS DEL DOCUMENTO",requirements,"MATERIALES",materials ];
+  db.activity.deliverables=[ "OBJETIVO GENERAL",String(item.objective||""),"APRENDIZAJE ESPERADO",learningOutcome,"OBJETIVO ESPECÍFICO",specificObjective,"HABILIDADES A DESARROLLAR",skills,"INSTRUCCIONES",String(item.instructions||""),"ACTIVIDADES A DESARROLLAR",phases,"PRODUCTO / ENTREGABLE",String(item.product||""),"REQUISITOS DEL DOCUMENTO",requirements,"MATERIALES",materials ];
   db.activity.context=context;
   db.activity.rubric=rubric;
   db.activity.sourceRubricTotal=50;
@@ -635,15 +645,15 @@ bind("generateActivity","click",async()=>{
   $f("generatedActivityPreview").innerHTML="";
   try{
     const payload={
-      subject,topic,student_level:$f("genLevel").value.trim()||"Licenciatura",
+      subject,topic,student_level:$f("genLevel").value.trim(),
       selected_partial:selectedPartial,
       selected_syllabus_topics:selectedSyllabusTopics,
       uploaded_course_syllabus:uploadedCourseSyllabus,
       syllabus_source_excerpt:uploadedCourseSyllabus?.source_excerpt||window.AULA_SYLLABUS?.getSourceExcerpt()||"",
       institution:"Instituto Universitario del Norte",template:"RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX",
-      metadata:{teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",career:$f("genCareer").value.trim(),term:ACADEMIC_TERM_LABELS[$f("genTerm").value]||"",section:$f("genSection").value.trim(),shift:selectedOptionText("genShift"),due_date:$f("genDueDate").value,delivery_place:$f("genDeliveryPlace").value.trim()},
+      metadata:{teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim(),career:$f("genCareer").value.trim(),term:ACADEMIC_TERM_LABELS[$f("genTerm").value]||"",section:$f("genSection").value.trim(),shift:selectedOptionText("genShift"),due_date:$f("genDueDate").value,delivery_place:$f("genDeliveryPlace").value.trim()},
       duration:$f("genDuration").value,preferred_product:$f("genProduct").value,
-      complexity:$f("genDifficulty").value,learning_outcome:$f("genLearning").value.trim(),objective_specific:$f("genSpecificObjective").value.trim(),skills:$f("genSkills").value.trim(),
+      complexity:$f("genDifficulty").value,objective_general:$f("genObjective").value.trim(),learning_outcome:$f("genLearning").value.trim(),objective_specific:$f("genSpecificObjective").value.trim(),skills:$f("genSkills").value.trim(),
       rubric_constraints:{minimum_criteria:4,maximum_criteria:6,total_points:50,columns:["No.","Concepto","Criterios","Valor","Obtiene"],observable_descriptors:true},
       output_schema:{title:"",objective:"",objectiveSpecific:"",skills:"",learningOutcome:"",instructions:"",steps:[""],product:"",requirements:[""],materials:[""],casePrompt:"",closingReflection:"",referenceRequirement:"",teacherNotes:"",rubric:[{criterion:"concepto evaluado",description:"descripción observable del desempeño y evidencia solicitada",points:10}]}
     };
@@ -661,11 +671,12 @@ bind("generateActivity","click",async()=>{
     });
     response.rubric=criteria;
     response.title=response.title||"Actividad: "+topic;
-    response.objective=response.objective||"Aplicar los conceptos principales del tema "+topic+".";
+    response.objective=$f("genObjective").value.trim()||response.objective||"";
+    response.learningOutcome=$f("genLearning").value.trim()||response.learningOutcome||"";
     response.instructions=response.instructions||"Desarrolla el producto solicitado y justifica tus decisiones.";
-    response.objectiveSpecific=response.objectiveSpecific||$f("genSpecificObjective").value.trim();
-    response.skills=response.skills||$f("genSkills").value.trim();
-    response.product=response.product||$f("genProduct").value;
+    response.objectiveSpecific=$f("genSpecificObjective").value.trim()||response.objectiveSpecific||"";
+    response.skills=$f("genSkills").value.trim()||response.skills||"";
+    response.product=$f("genProduct").value||response.product||"";
     response.steps=asArray(response.steps);response.requirements=asArray(response.requirements);response.materials=asArray(response.materials);
     response.syllabusTopics=[...uploadedCourseTopics.map(item=>item.title),...selectedSyllabusTopics.map(item=>item.title)];
     response.sourceText="INSTITUTO UNIVERSITARIO DEL NORTE\nRÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX\n\nTEMAS DEL TEMARIO APROBADO\n"+(response.syllabusTopics.join("\n")||topic)+"\n\nNOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nOBJETIVO ESPECÍFICO\n"+response.objectiveSpecific+"\n\nHABILIDADES A DESARROLLAR\n"+response.skills+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\nNo. | Concepto | Criterios | Valor | Obtiene\n"+criteria.map((c,index)=>(index+1)+" | "+c.criterion+" | "+c.description+" | "+c.points+" | ").join("\n")+"\n\nOBSERVACIONES INDICADAS POR EL ASESOR\n";
