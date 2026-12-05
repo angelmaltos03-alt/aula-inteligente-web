@@ -685,12 +685,15 @@ bind("generateActivity","click",async()=>{
   const button=$f("generateActivity");button.disabled=true;$f("generatorStatus").textContent="Qwen3.5 está redactando los cuatro campos pedagógicos según el producto y la complejidad, además de diseñar la actividad y la rúbrica...";
   $f("generatedActivityPreview").innerHTML="";
   try{
+    const syllabusExcerpt=String(uploadedCourseSyllabus?.source_excerpt||window.AULA_SYLLABUS?.getSourceExcerpt()||"").slice(0,10500);
+    const syllabusContextForAI=uploadedCourseSyllabus?{...uploadedCourseSyllabus}:null;
+    if(syllabusContextForAI)delete syllabusContextForAI.source_excerpt;
     const payload={
       subject,topic,student_level:$f("genLevel").value.trim(),
       selected_partial:selectedPartial,
       selected_syllabus_topics:selectedSyllabusTopics,
-      uploaded_course_syllabus:uploadedCourseSyllabus,
-      syllabus_source_excerpt:uploadedCourseSyllabus?.source_excerpt||window.AULA_SYLLABUS?.getSourceExcerpt()||"",
+      uploaded_course_syllabus:syllabusContextForAI,
+      syllabus_source_excerpt:syllabusExcerpt,
       institution:"Instituto Universitario del Norte",template:"RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX",
       metadata:{teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim(),career:$f("genCareer").value.trim(),term:ACADEMIC_TERM_LABELS[$f("genTerm").value]||"",section:$f("genSection").value.trim(),shift:selectedOptionText("genShift"),due_date:$f("genDueDate").value,delivery_place:$f("genDeliveryPlace").value.trim()},
       duration:$f("genDuration").value,preferred_product:$f("genProduct").value,
@@ -698,7 +701,7 @@ bind("generateActivity","click",async()=>{
       rubric_constraints:{minimum_criteria:4,maximum_criteria:6,total_points:50,columns:["No.","Concepto","Criterios","Valor","Obtiene"],observable_descriptors:true},
       output_schema:{title:"",objective:"",objectiveSpecific:"",skills:"",learningOutcome:"",instructions:"",steps:[""],product:"",requirements:[""],materials:[""],casePrompt:"",closingReflection:"",referenceRequirement:"",teacherNotes:"",rubric:[{criterion:"concepto evaluado",description:"descripción observable del desempeño y evidencia solicitada",points:10}]}
     };
-    const response=await requestLocalLLMJson(payload,1500,FEATURE_GENERATOR_SYSTEM);
+    const response=await requestLocalLLMJson(payload,2200,FEATURE_GENERATOR_SYSTEM);
     let criteria=asArray(response.rubric).filter(c=>String(c.criterion||"").trim());
     if(criteria.length<4)throw new Error("La IA no generó al menos cuatro criterios de rúbrica.");
     criteria=criteria.slice(0,6);
@@ -729,7 +732,7 @@ bind("generateActivity","click",async()=>{
     response.sourceText="INSTITUTO UNIVERSITARIO DEL NORTE\nRÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX\n\nTEMAS DEL TEMARIO APROBADO\n"+(response.syllabusTopics.join("\n")||topic)+"\n\nNOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nAPRENDIZAJE ESPERADO\n"+response.learningOutcome+"\n\nOBJETIVO ESPECÍFICO\n"+response.objectiveSpecific+"\n\nHABILIDADES A DESARROLLAR\n"+response.skills+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\nNo. | Concepto | Criterios | Valor | Obtiene\n"+criteria.map((c,index)=>(index+1)+" | "+c.criterion+" | "+c.description+" | "+c.points+" | ").join("\n")+"\n\nOBSERVACIONES INDICADAS POR EL ASESOR\n";
     featureState.generated=response;renderGeneratedActivityPreview(response);
     $f("generatorStatus").textContent="Actividad lista. La rúbrica suma 50 puntos.";
-  }catch(error){$f("generatorStatus").textContent="No se pudo generar: "+error.message;}
+  }catch(error){$f("generatorStatus").textContent="No se pudo generar: "+describeLocalLLMError(error);}
   finally{button.disabled=false;}
 });
 function shuffleFeature(array){
