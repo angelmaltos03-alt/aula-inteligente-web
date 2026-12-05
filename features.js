@@ -896,8 +896,8 @@ function compactExamTopicText(value,maxChars=3600){
  const lines=String(value||"").split(/\r?\n|[;•]+/).map(line=>line.trim()).filter(Boolean);
  const unique=[...new Set(lines)];
  const kept=[];let used=0;
- for(const line of unique.slice(0,24)){
-  const clean=line.slice(0,180);
+ for(const line of unique.slice(0,48)){
+  const clean=line.slice(0,90);
   if(used+clean.length+1>maxChars)break;
   kept.push(clean);used+=clean.length+1;
  }
