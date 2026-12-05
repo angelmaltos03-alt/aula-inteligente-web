@@ -319,3 +319,8 @@ La barra porcentual del lector muestra el avance de extracción por páginas, OC
 ## Generador automático de actividades NEMAX sin IA
 
 El módulo **Generador de rúbricas / actividades NEMAX** construye las actividades directamente en el navegador mediante plantillas instruccionales determinísticas. No necesita Qwen, WebGPU, créditos, conexión con un servidor de IA ni preparación del modelo local. Toma la asignatura, los temas escritos o seleccionados desde el PDF del temario, el producto esperado y la complejidad para redactar automáticamente objetivo general, aprendizaje esperado, objetivo específico, habilidades, instrucciones, pasos, requisitos, materiales y una rúbrica de cinco criterios que suma exactamente 50 puntos. Las plantillas se adaptan a investigación técnica, estudio de caso, presentación y exposición, mapa conceptual o comparativo, proyecto aplicado y reporte escrito. La lectura del PDF continúa siendo local y separada; los datos administrativos ausentes no se inventan. Los demás módulos que usan Qwen local conservan su funcionamiento.
+
+
+### Optimización del contexto de examen local
+
+El generador de exámenes envía a Qwen un contexto compacto: asignatura, clave, nivel, propósito formativo y temas seleccionados. No vuelve a mandar el texto íntegro del PDF ni duplica la lista de temas ya incluida en la consigna. Los temas escritos se limitan a una selección compacta para evitar superar la ventana de contexto de 4,096 tokens de Qwen3.5. El límite de salida se calcula de acuerdo con la cantidad de preguntas y el tamaño estimado de la solicitud. La primera y segunda oportunidad siguen generándose por separado y conservan sus versiones A/B.
