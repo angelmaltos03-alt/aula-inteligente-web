@@ -77,12 +77,12 @@ const featureMarkup = [
 '<div class="field"><label for="genSection">Sección</label><select id="genSection"><option value="">Selecciona sección</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option></select></div><div class="field"><label for="genShift">Turno</label><select id="genShift"><option value="">Selecciona modalidad</option><option value="sabatino">Ejecutivo Sabatino</option><option value="dominical">Ejecutivo Dominical</option></select><small class="muted">Catálogo institucional de 11 programas. La apertura por campus y modalidad debe confirmarse con Control Escolar.</small></div>',
 '<div class="field"><label for="genDueDate">Fecha de entrega</label><input id="genDueDate" type="date"></div><div class="field"><label for="genDeliveryPlace">Lugar de entrega</label><input id="genDeliveryPlace" placeholder="Ej. Plataforma / aula"></div>',
 '<div class="field"><label for="genLevel">Nivel / semestre</label><input id="genLevel" placeholder="Ej. Licenciatura, 4.º semestre"></div><div class="field"><label for="genDuration">Duración estimada</label><select id="genDuration"><option value="" selected>Sin especificar</option><option>60 minutos</option><option>90 minutos</option><option>2 horas</option><option>Una semana</option><option>Dos semanas</option></select></div>',
-'<div class="field"><label for="genProduct">Producto esperado</label><select id="genProduct"><option>Investigación técnica</option><option>Estudio de caso</option><option>Presentación y exposición</option><option>Mapa conceptual o comparativo</option><option>Proyecto aplicado</option><option>Reporte escrito</option></select><small class="muted">El objetivo general, aprendizaje esperado, objetivo específico y habilidades se alinearán con este producto. Selecciónalo antes de leer el PDF.</small></div><div class="field"><label for="genDifficulty">Complejidad</label><select id="genDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div>',
+'<div class="field"><label for="genProduct">Producto esperado</label><select id="genProduct"><option>Investigación técnica</option><option>Estudio de caso</option><option>Presentación y exposición</option><option>Mapa conceptual o comparativo</option><option>Proyecto aplicado</option><option>Reporte escrito</option></select><small class="muted">Los cuatro campos pedagógicos y la rúbrica se construirán automáticamente con el temario, el producto y la complejidad. No requiere IA local.</small></div><div class="field"><label for="genDifficulty">Complejidad</label><select id="genDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div>',
 '<div class="field wide"><label for="genObjective">Objetivo general</label><textarea id="genObjective" rows="2" placeholder="Se formulará con base en el temario y el producto esperado."></textarea></div>',
 '<div class="field wide"><label for="genLearning">Aprendizaje esperado</label><textarea id="genLearning" rows="2" placeholder="Qué demostrará o comprenderá el estudiante al finalizar."></textarea></div>',
 '<div class="field wide"><label for="genSpecificObjective">Objetivo específico</label><textarea id="genSpecificObjective" rows="2" placeholder="Desempeño concreto que debe demostrar el alumno."></textarea></div>',
 '<div class="field wide"><label for="genSkills">Habilidades a desarrollar</label><textarea id="genSkills" rows="2" placeholder="Ej. Análisis, investigación, resolución de problemas..."></textarea></div></div>',
-'<button class="primary" id="generateActivity">Generar actividad con IA local</button><span class="muted" id="generatorStatus"></span><div id="generatedActivityPreview"></div>',
+'<button class="primary" id="generateActivity">Generar actividad automáticamente</button><span class="muted" id="generatorStatus">No requiere IA local. Se construye con los temas del curso, producto y complejidad seleccionados.</span><div id="generatedActivityPreview"></div>',
 '<div class="notice">La rúbrica generada suma 50 puntos originales y se normaliza internamente para la ponderación institucional. Revisa los criterios y ajusta la actividad antes de guardarla.</div>',
 '</div></section>',
 '<section id="exam" class="panel"><div class="card">',
@@ -661,7 +661,7 @@ function applyGeneratedActivity(item){
   db.activity.sourceRubricTotal=50;
   db.activity.penalties=[];
   db.activity.subject=String($f("genSubject").value||"").trim();
-  db.activity.teacherNotes="Actividad generada con IA local. Revisar instrucciones, contenidos y rúbrica antes de aplicarla.";
+  db.activity.teacherNotes="Actividad generada automáticamente sin IA. Revisar instrucciones, contenidos y rúbrica antes de aplicarla.";
   $f("subject").value=db.activity.subject;
   $f("activityTitle").value=db.activity.title;
   $f("activitySummary").value=db.activity.summary;
@@ -672,68 +672,148 @@ function applyGeneratedActivity(item){
   $f("saveMsg").textContent="Actividad generada cargada. Revísala y pulsa Guardar actividad y reglas.";
   tab("activity");
 }
-bind("generateActivity","click",async()=>{
-  try{ensureModel();}catch(error){return alert(error.message);}
-  const subject=$f("genSubject").value.trim();
-  const selectedPartial=Number($f("genPartial")?.value||0);
-  const selectedSyllabusTopics=syllabusTopicsFor(selectedPartial);
-  const uploadedCourseSyllabus=courseSyllabusContext("activity",selectedPartial);
-  const uploadedCourseTopics=uploadedCourseSyllabus?.selected_topics||[];
-  const typedTopics=$f("genTopic").value.trim();
-  const topic=typedTopics||uploadedCourseTopics.map(item=>item.unit_number+". "+item.unit+" — "+item.title).join("\n")||selectedSyllabusTopics.map(item=>item.title).join("\n");
-  if(!subject||!topic)return alert("Escribe la materia y selecciona temas desde el temario aprobado o introdúcelos manualmente.");
-  const button=$f("generateActivity");button.disabled=true;$f("generatorStatus").textContent="Qwen3.5 está redactando los cuatro campos pedagógicos según el producto y la complejidad, además de diseñar la actividad y la rúbrica...";
-  $f("generatedActivityPreview").innerHTML="";
-  try{
-    const syllabusExcerpt=String(uploadedCourseSyllabus?.source_excerpt||window.AULA_SYLLABUS?.getSourceExcerpt()||"").slice(0,10500);
-    const syllabusContextForAI=uploadedCourseSyllabus?{...uploadedCourseSyllabus}:null;
-    if(syllabusContextForAI)delete syllabusContextForAI.source_excerpt;
-    const payload={
-      subject,topic,student_level:$f("genLevel").value.trim(),
-      selected_partial:selectedPartial,
-      selected_syllabus_topics:selectedSyllabusTopics,
-      uploaded_course_syllabus:syllabusContextForAI,
-      syllabus_source_excerpt:syllabusExcerpt,
-      institution:"Instituto Universitario del Norte",template:"RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX",
-      metadata:{teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim(),career:$f("genCareer").value.trim(),term:ACADEMIC_TERM_LABELS[$f("genTerm").value]||"",section:$f("genSection").value.trim(),shift:selectedOptionText("genShift"),due_date:$f("genDueDate").value,delivery_place:$f("genDeliveryPlace").value.trim()},
-      duration:$f("genDuration").value,preferred_product:$f("genProduct").value,
-      complexity:$f("genDifficulty").value,pedagogical_field_instruction:"Genera obligatoriamente desde el temario los cuatro campos: objetivo general, aprendizaje esperado, objetivo específico y habilidades a desarrollar. No reutilices como respuesta el valor actual de los campos del formulario.",
-      rubric_constraints:{minimum_criteria:4,maximum_criteria:6,total_points:50,columns:["No.","Concepto","Criterios","Valor","Obtiene"],observable_descriptors:true},
-      output_schema:{title:"",objective:"",objectiveSpecific:"",skills:"",learningOutcome:"",instructions:"",steps:[""],product:"",requirements:[""],materials:[""],casePrompt:"",closingReflection:"",referenceRequirement:"",teacherNotes:"",rubric:[{criterion:"concepto evaluado",description:"descripción observable del desempeño y evidencia solicitada",points:10}]}
-    };
-    const response=await requestLocalLLMJson(payload,2200,FEATURE_GENERATOR_SYSTEM);
-    let criteria=asArray(response.rubric).filter(c=>String(c.criterion||"").trim());
-    if(criteria.length<4)throw new Error("La IA no generó al menos cuatro criterios de rúbrica.");
-    criteria=criteria.slice(0,6);
-    const total=criteria.reduce((sum,c)=>sum+Math.max(0,Number(c.points)||0),0);
-    if(total<=0)throw new Error("La rúbrica no tiene valores de puntos válidos.");
-    let sum=0;
-    criteria=criteria.map((c,index)=>{
-      const points=index===criteria.length-1?Math.round((50-sum)*100)/100:Math.round((Math.max(0,Number(c.points)||0)*50/total)*100)/100;
-      sum+=points;
-      return {...c,points};
-    });
-    response.rubric=criteria;
-    response.title=response.title||"Actividad: "+topic;
-    response.objective=String(response.objective||"").trim();
-    response.learningOutcome=String(response.learningOutcome||"").trim();
-    response.instructions=String(response.instructions||"").trim()||"Desarrolla el producto solicitado y justifica tus decisiones.";
-    response.objectiveSpecific=String(response.objectiveSpecific||"").trim();
-    response.skills=String(response.skills||"").trim();
-    response.product=$f("genProduct").value||response.product||"";
-    const missingLearningFields=[["objetivo general",response.objective],["aprendizaje esperado",response.learningOutcome],["objetivo específico",response.objectiveSpecific],["habilidades a desarrollar",response.skills]].filter(([,value])=>!value).map(([label])=>label);
-    if(missingLearningFields.length)throw new Error("Qwen3.5 no devolvió estos campos obligatorios: "+missingLearningFields.join(", ")+". Intenta generar nuevamente.");
-    $f("genObjective").value=response.objective;
-    $f("genLearning").value=response.learningOutcome;
-    $f("genSpecificObjective").value=response.objectiveSpecific;
-    $f("genSkills").value=response.skills;
-    response.steps=asArray(response.steps);response.requirements=asArray(response.requirements);response.materials=asArray(response.materials);
-    response.syllabusTopics=[...uploadedCourseTopics.map(item=>item.title),...selectedSyllabusTopics.map(item=>item.title)];
-    response.sourceText="INSTITUTO UNIVERSITARIO DEL NORTE\nRÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX\n\nTEMAS DEL TEMARIO APROBADO\n"+(response.syllabusTopics.join("\n")||topic)+"\n\nNOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nAPRENDIZAJE ESPERADO\n"+response.learningOutcome+"\n\nOBJETIVO ESPECÍFICO\n"+response.objectiveSpecific+"\n\nHABILIDADES A DESARROLLAR\n"+response.skills+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\nNo. | Concepto | Criterios | Valor | Obtiene\n"+criteria.map((c,index)=>(index+1)+" | "+c.criterion+" | "+c.description+" | "+c.points+" | ").join("\n")+"\n\nOBSERVACIONES INDICADAS POR EL ASESOR\n";
-    featureState.generated=response;renderGeneratedActivityPreview(response);
-    $f("generatorStatus").textContent="Actividad lista. La rúbrica suma 50 puntos.";
-  }catch(error){$f("generatorStatus").textContent="No se pudo generar: "+describeLocalLLMError(error);}
-  finally{button.disabled=false;}
+function buildAutomaticActivity({subject,topic,product,complexity,duration,courseSyllabus,courseTopics,selectedTopics}){
+ const focus=String(topic||"").split(/\\n|[;•]+/).map(value=>value.replace(/^\\s*(?:[-*•]|\\d+(?:\\.\\d+)*[.)-]?)\\s*/,"").trim()).filter(Boolean);
+ const focusText=focus.slice(0,8).join("; ")||String(topic||"Temas de la asignatura").trim();
+ const level=String(complexity||"Intermedia");
+ const productName=String(product||"Reporte escrito");
+ const levelAction=level==="Básica"?"identificar, describir y explicar":level==="Avanzada"?"integrar, evaluar y proponer soluciones fundamentadas sobre":"analizar, relacionar y aplicar";
+ const verb=level==="Básica"?"identificará y describirá":level==="Avanzada"?"integrará, evaluará y argumentará": "analizará y aplicará";
+ const purpose=String(courseSyllabus?.learning_purpose||"").trim();
+ const purposeSentence=purpose?" considerando el propósito formativo de la asignatura: "+purpose:"";
+ const productRules={
+  "Investigación técnica":{
+   noun:"una investigación técnica",
+   output:"un documento de investigación técnica",
+   outline:["Delimita el tema y formula una pregunta de investigación relacionada con los contenidos indicados.","Consulta fuentes técnicas, académicas o institucionales pertinentes y registra los datos bibliográficos.","Explica los conceptos centrales y desarrolla el análisis con información verificable.","Relaciona los hallazgos con los temas del curso y formula conclusiones propias.","Integra citas, referencias y el documento final con estructura clara."],
+   requirements:["Portada con datos académicos y título de la investigación.","Planteamiento del tema, propósito y alcance.","Desarrollo organizado por apartados y sustentado con fuentes verificables.","Conclusiones relacionadas con el objetivo de la actividad.","Citas y referencias bibliográficas completas."],
+   rubric:[
+    ["Delimitación y comprensión del tema","Presenta el tema y su alcance con claridad; define los conceptos técnicos necesarios y mantiene relación directa con los contenidos seleccionados."],
+    ["Investigación y calidad de las fuentes","Utiliza fuentes técnicas, académicas o institucionales pertinentes; distingue datos, explicaciones y opiniones, e identifica las referencias consultadas."],
+    ["Análisis e integración de contenidos","Relaciona conceptos, compara información y desarrolla explicaciones coherentes con el nivel de complejidad seleccionado."],
+    ["Argumentación y conclusiones","Sustenta sus afirmaciones con información verificable y formula conclusiones propias vinculadas con el propósito de la investigación."],
+    ["Estructura y presentación técnica","Entrega un documento ordenado, legible, con redacción académica, citas y referencias consistentes."]]
+  },
+  "Estudio de caso":{
+   noun:"un estudio de caso",
+   output:"un informe de análisis de caso",
+   outline:["Lee el caso y delimita el problema principal relacionado con los temas del curso.","Identifica los hechos relevantes, actores, condiciones y datos disponibles; separa hechos de supuestos.","Aplica los conceptos y procedimientos de la asignatura para analizar el problema.","Compara alternativas de solución y justifica la opción seleccionada.","Formula conclusiones y recomendaciones coherentes con el análisis."],
+   requirements:["Descripción breve del caso y delimitación del problema.","Identificación de hechos, datos y aspectos relevantes.","Aplicación explícita de conceptos del temario.","Comparación y justificación de alternativas.","Conclusiones y recomendaciones argumentadas."],
+   rubric:[
+    ["Identificación y delimitación del problema","Reconoce el problema central, distingue hechos de supuestos y delimita con precisión los aspectos que requieren análisis."],
+    ["Aplicación de conceptos del curso","Emplea correctamente conceptos, métodos o criterios relacionados con los temas seleccionados."],
+    ["Profundidad del análisis","Relaciona causas, condiciones y consecuencias; examina los datos disponibles y evita conclusiones sin sustento."],
+    ["Alternativas y justificación","Propone o compara alternativas pertinentes y argumenta la solución elegida con base en el análisis."],
+    ["Conclusiones y comunicación","Presenta conclusiones congruentes, recomendaciones viables y un informe claro y organizado."]]
+  },
+  "Presentación y exposición":{
+   noun:"una presentación y exposición académica",
+   output:"una presentación visual y una exposición oral",
+   outline:["Organiza los temas en una secuencia lógica, desde los conceptos fundamentales hasta sus aplicaciones.","Prepara diapositivas o apoyos visuales con ideas clave, esquemas, tablas o ejemplos pertinentes.","Explica los conceptos con tus propias palabras y relaciona los contenidos entre sí.","Incluye ejemplos o aplicaciones vinculados con la asignatura, sin presentar datos no verificados.","Cierra con conclusiones y atiende preguntas con argumentos y referencias."],
+   requirements:["Presentación con título, propósito y secuencia temática.","Diapositivas legibles, sintéticas y con recursos visuales pertinentes.","Explicación oral clara y dominio de los conceptos.","Ejemplos o aplicaciones sustentados en información verificable.","Conclusiones y fuentes consultadas."],
+   rubric:[
+    ["Dominio y precisión conceptual","Explica los conceptos del temario con precisión y distingue sus elementos relevantes."],
+    ["Organización y secuencia","Estructura la exposición con introducción, desarrollo y cierre, manteniendo continuidad lógica."],
+    ["Calidad del apoyo visual","Utiliza diapositivas, esquemas o recursos legibles, pertinentes y que apoyan la explicación sin saturar de texto."],
+    ["Análisis y aplicación","Relaciona los contenidos con ejemplos o aplicaciones y justifica las conexiones presentadas."],
+    ["Comunicación oral y fuentes","Expone con claridad, responde preguntas con fundamento e identifica las fuentes consultadas."]]
+  },
+  "Mapa conceptual o comparativo":{
+   noun:"un mapa conceptual o comparativo",
+   output:"un mapa conceptual o cuadro comparativo",
+   outline:["Selecciona los conceptos principales y secundarios que aparecen en los temas indicados.","Define cada concepto con información precisa y redactada de forma breve.","Organiza los conceptos por jerarquía o establece categorías de comparación pertinentes.","Representa relaciones mediante conectores, criterios o atributos claramente identificados.","Revisa que la estructura permita comprender semejanzas, diferencias y relaciones entre los temas."],
+   requirements:["Conceptos centrales y secundarios pertinentes al temario.","Jerarquía, categorías o criterios de comparación explícitos.","Conectores y relaciones correctas, o columnas comparables claramente definidas.","Información breve, legible y sin contradicciones.","Fuentes de consulta cuando se utilice información externa."],
+   rubric:[
+    ["Selección y precisión de conceptos","Incluye los conceptos esenciales del temario y los define de forma precisa."],
+    ["Jerarquización y organización","Ordena la información con una estructura lógica y niveles o categorías claramente identificables."],
+    ["Relaciones y comparación","Establece relaciones, semejanzas y diferencias correctas mediante conectores o criterios pertinentes."],
+    ["Integración y cobertura temática","Integra los temas seleccionados sin omisiones relevantes ni información ajena al propósito."],
+    ["Claridad y presentación visual","Presenta un producto legible, equilibrado y fácil de interpretar, con fuentes cuando corresponda."]]
+  },
+  "Proyecto aplicado":{
+   noun:"un proyecto aplicado",
+   output:"una propuesta o proyecto aplicado",
+   outline:["Identifica una necesidad, situación o problema relacionado con los contenidos del curso.","Define el propósito, alcance y resultados esperados del proyecto.","Diseña una propuesta de solución o aplicación usando los conceptos y procedimientos de la asignatura.","Establece actividades, recursos, criterios de seguimiento y evidencias para valorar la propuesta.","Explica la viabilidad, las limitaciones y los resultados que se espera obtener."],
+   requirements:["Descripción de la necesidad o problema y justificación.","Objetivo, alcance y resultados esperados.","Desarrollo de la propuesta con fundamentos del temario.","Plan de actividades, recursos y evidencias de seguimiento.","Criterios para valorar viabilidad, limitaciones y resultados."],
+   rubric:[
+    ["Diagnóstico y justificación","Delimita una necesidad o problema pertinente y justifica por qué requiere atención."],
+    ["Fundamentación técnica","Aplica conceptos y procedimientos del curso para sustentar la propuesta."],
+    ["Diseño y desarrollo de la solución","Describe una solución coherente, organizada y congruente con el problema y el alcance."],
+    ["Viabilidad y evaluación","Considera recursos, etapas, limitaciones e indicadores o evidencias para valorar resultados."],
+    ["Documentación y comunicación","Presenta el proyecto con estructura clara, argumentos verificables y conclusiones."]]
+  },
+  "Reporte escrito":{
+   noun:"un reporte escrito",
+   output:"un reporte académico",
+   outline:["Define el propósito del reporte y organiza los temas seleccionados en apartados.","Explica los conceptos y procedimientos con terminología de la asignatura.","Desarrolla el análisis o síntesis solicitada y relaciona los contenidos.","Incluye tablas, esquemas o ejemplos solo cuando aporten claridad y puedan justificarse.","Redacta conclusiones y registra las fuentes de información utilizadas."],
+   requirements:["Portada e identificación de la actividad.","Introducción con propósito y alcance.","Desarrollo organizado y relacionado con los temas del temario.","Conclusiones vinculadas con el propósito.","Fuentes consultadas y presentación legible."],
+   rubric:[
+    ["Comprensión y precisión de contenidos","Explica correctamente los conceptos y utiliza terminología propia de la asignatura."],
+    ["Organización y estructura","Presenta introducción, desarrollo y conclusiones en una secuencia lógica."],
+    ["Análisis y relación de ideas","Sintetiza, compara o aplica información y establece relaciones claras entre los temas."],
+    ["Sustento y conclusiones","Apoya las explicaciones con fuentes o evidencias pertinentes y formula conclusiones congruentes."],
+    ["Redacción y presentación","Entrega un documento claro, coherente, legible y con fuentes identificables."]]
+  }
+ };
+ const config=productRules[productName]||productRules["Reporte escrito"];
+ const depth=level==="Básica"?"con apoyo de definiciones, ejemplos guiados y explicaciones directas":level==="Avanzada"?"con integración crítica, justificación técnica y evaluación de alternativas":"con análisis propio, aplicación de conceptos y justificación de resultados";
+ const title=productName+" · "+focus.slice(0,2).join(" y ").slice(0,100);
+ const objective="Desarrollar la capacidad del estudiante para "+levelAction+" los contenidos de "+subject+" relacionados con "+focusText+", mediante "+config.noun+", "+depth+purposeSentence+".";
+ const learningOutcome="Al finalizar la actividad, el estudiante "+verb+" los conceptos y procedimientos de "+focusText+" y demostrará su comprensión mediante "+config.output+", con información organizada, argumentos pertinentes y conclusiones congruentes con el nivel "+level.toLowerCase()+".";
+ const actionVerb=level==="Básica"?"describirá y ejemplificará":level==="Avanzada"?"integrará, evaluará y justificará": "analizará, relacionará y aplicará";
+ const objectiveSpecific="El estudiante "+actionVerb+" al menos los aspectos centrales de "+focusText+" y elaborará "+config.output+" que incluya los elementos solicitados, evidencia o sustento pertinente y conclusiones verificables.";
+ const skillSet=productName==="Presentación y exposición"?"investigación documental, síntesis, comunicación oral, diseño de apoyos visuales y argumentación":productName==="Mapa conceptual o comparativo"?"análisis, clasificación, jerarquización, establecimiento de relaciones y comunicación visual":productName==="Proyecto aplicado"?"diagnóstico, planeación, aplicación de conocimientos, solución de problemas y evaluación":productName==="Estudio de caso"?"observación, análisis crítico, aplicación conceptual, toma de decisiones y argumentación": "búsqueda y valoración de información, análisis, síntesis, redacción técnica y comunicación académica";
+ const skills="Se fortalecerán las siguientes habilidades: "+skillSet+". El nivel de desempeño esperado será "+(level==="Básica"?"introductorio y guiado":level==="Avanzada"?"autónomo, crítico e integrador":"analítico y autónomo")+".";
+ const instructions="Elabora, de manera individual, "+config.noun+" sobre la asignatura "+subject+". Trabaja exclusivamente los temas indicados: "+focusText+". Ajusta el desarrollo al nivel "+level.toLowerCase()+" y entrega "+config.output+". Atiende todos los requisitos y criterios de la rúbrica. Toda afirmación técnica deberá ser explicable y, cuando provenga de una fuente externa, identificable. No inventes datos ni presentes supuestos como hechos.";
+ const steps=config.outline.map((step,index)=>step);
+ if(level==="Básica")steps.unshift("Revisa los conceptos y definiciones principales de los temas; identifica dudas antes de elaborar el producto.");
+ if(level==="Avanzada")steps.push("Incluye una valoración crítica de limitaciones, implicaciones o alternativas y justifica tus conclusiones.");
+ const materials=["Temario de la asignatura y temas seleccionados.","Material de clase, apuntes y bibliografía pertinente.","Procesador de texto o herramienta digital adecuada al producto esperado."];
+ const requirements=config.requirements.slice();
+ if(duration)requirements.push("Respeta la duración o plazo indicado: "+duration+".");
+ const rubric=config.rubric.map((entry,index)=>({criterion:entry[0],description:entry[1]+" Desempeño esperado: "+(level==="Básica"?"reconoce y explica los elementos fundamentales con corrección.":level==="Avanzada"?"integra evidencia, evalúa alternativas y justifica decisiones con profundidad.":"analiza y aplica los conceptos con autonomía y sustento.") ,points:10}));
+ const topicsFromSyllabus=(courseTopics||[]).map(item=>item.title).filter(Boolean);
+ const topicsFromPlan=(selectedTopics||[]).map(item=>item.title).filter(Boolean);
+ const syllabusTopics=[...new Set([...topicsFromSyllabus,...topicsFromPlan,...focus])];
+ const casePrompt="Situación de trabajo: considera un contexto académico, técnico o profesional real o hipotético relacionado con "+focusText+". Delimita qué información está disponible, qué aspectos requieren investigación y cómo aplicarías los conceptos del curso. Distingue claramente los datos proporcionados de los supuestos que propongas.";
+ const closingReflection="¿Qué conceptos de los temas seleccionados resultaron esenciales para elaborar el producto? ¿Qué limitaciones encontraste en la información disponible y cómo podrían afectar tus conclusiones o decisiones?";
+ const referenceRequirement="Registra las fuentes externas que realmente consultes. Prioriza bibliografía académica, normas, manuales técnicos o instituciones reconocidas cuando sean pertinentes; no inventes referencias.";
+ const teacherNotes="Actividad generada automáticamente con una plantilla instruccional local a partir de la asignatura, los temas, el producto y la complejidad seleccionados. No utiliza IA generativa. Revisión docente recomendada antes de asignarla.";
+ const response={title,objective,learningOutcome,objectiveSpecific,skills,instructions,steps,product:config.output,requirements,materials,casePrompt,closingReflection,referenceRequirement,teacherNotes,rubric,syllabusTopics,complexity:level,preferredProduct:productName};
+ response.sourceText="INSTITUTO UNIVERSITARIO DEL NORTE\nRÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX\n\nASIGNATURA\n"+subject+"\n\nTEMAS\n"+syllabusTopics.join("\n")+"\n\nOBJETIVO GENERAL\n"+objective+"\n\nAPRENDIZAJE ESPERADO\n"+learningOutcome+"\n\nOBJETIVO ESPECÍFICO\n"+objectiveSpecific+"\n\nHABILIDADES A DESARROLLAR\n"+skills+"\n\nINSTRUCCIONES\n"+instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+steps.map((item,index)=>(index+1)+". "+item).join("\n")+"\n\nPRODUCTO\n"+config.output+"\n\nREQUISITOS\n"+requirements.join("\n")+"\n\nRÚBRICA\n"+rubric.map((item,index)=>(index+1)+". "+item.criterion+" ("+item.points+" puntos): "+item.description).join("\n");
+ return response;
+}
+bind("generateActivity","click",()=>{
+ const subject=$f("genSubject").value.trim();
+ const selectedPartial=Number($f("genPartial")?.value||0);
+ const selectedSyllabusTopics=syllabusTopicsFor(selectedPartial);
+ const uploadedCourseSyllabus=courseSyllabusContext("activity",selectedPartial);
+ const uploadedCourseTopics=uploadedCourseSyllabus?.selected_topics||[];
+ const typedTopics=$f("genTopic").value.trim();
+ const topic=typedTopics||uploadedCourseTopics.map(item=>item.unit_number+". "+item.unit+" — "+item.title).join("\n")||selectedSyllabusTopics.map(item=>item.title).join("\n");
+ if(!subject||!topic){alert("Escribe la asignatura y selecciona o introduce los temas de la actividad.");return;}
+ const button=$f("generateActivity");
+ button.disabled=true;
+ $f("generatorStatus").textContent="Construyendo la actividad con el temario, el producto y la complejidad seleccionados...";
+ $f("generatedActivityPreview").innerHTML="";
+ try{
+  const response=buildAutomaticActivity({
+   subject,topic,product:$f("genProduct").value,complexity:$f("genDifficulty").value,
+   duration:$f("genDuration").value,courseSyllabus:uploadedCourseSyllabus,
+   courseTopics:uploadedCourseTopics,selectedTopics:selectedSyllabusTopics
+  });
+  $f("genObjective").value=response.objective;
+  $f("genLearning").value=response.learningOutcome;
+  $f("genSpecificObjective").value=response.objectiveSpecific;
+  $f("genSkills").value=response.skills;
+  featureState.generated=response;
+  renderGeneratedActivityPreview(response);
+  $f("generatorStatus").textContent="Actividad generada sin IA. La rúbrica suma exactamente 50 puntos.";
+ }catch(error){
+  $f("generatorStatus").textContent="No se pudo construir la actividad: "+describeLocalLLMError(error);
+ }finally{
+  button.disabled=false;
+ }
 });
 function shuffleFeature(array){
   const out=array.slice();
