@@ -236,6 +236,28 @@ Esto inicia el servidor definido en `server.js`. La ruta pública de GitHub Page
 
 ## 12. Historial de mejoras
 
+### 5 de diciembre de 2026 — Corrección de lectura PDF y catálogo INSUNTE
+- Se corrigió un fragmento duplicado al final de `readCourseSyllabusPdf()` que dejaba `features.js` con un error de sintaxis e impedía ejecutar correctamente las funciones de lectura del temario.
+- El lector PDF ahora intenta cargar PDF.js desde cdnjs, jsDelivr y unpkg. Si el PDF tiene texto seleccionable, extrae el contenido página por página; si es un escaneo, intenta OCR en español e inglés.
+- Se agregó progreso de lectura por etapas y mensajes diferenciados para: archivo inválido, CDN inaccesible, PDF protegido, falta de texto seleccionable, error de OCR y modelo IA sin preparar.
+- Se admite la validación del archivo por extensión y MIME `application/pdf`; el lector también comprueba la firma interna `%PDF-`.
+- El service worker pasa a `aula-shell-v3`, elimina cachés anteriores y usa red primero para HTML, JavaScript, CSS y manifiesto, evitando que una versión vieja del lector permanezca activa.
+- El registro del service worker usa `updateViaCache: "none"` para solicitar una versión actualizada de sus recursos.
+- En el Generador NEMAX y en Modo examen, Carrera y Cuatrimestre ahora son selectores. El cuatrimestre ofrece del 1.º al 9.º.
+- El Turno ahora se selecciona como Ejecutivo Sabatino o Ejecutivo Dominical. Los selectores de carrera usan el catálogo publicado para el campus Torreón:
+  - Derecho
+  - Administración de Empresas
+  - Contaduría Pública
+  - Negocios Internacionales
+  - Psicología Humanista
+  - Ingeniería Industrial y de Sistemas
+  - Ingeniería Industrial en Manufactura
+- La oferta web institucional lista estas carreras para Torreón bajo sistema escolarizado y mixto; las páginas de programa muestran los horarios Ejecutivo Sabatino y Ejecutivo Dominical. El sitio no publica una matriz distinta de carreras por día, por lo que ambos selectores utilizan el mismo catálogo y se debe confirmar disponibilidad de inscripción con Control Escolar.
+- Cuando el PDF contiene un cuatrimestre escrito como ordinal (por ejemplo, "OCTAVO CUATRIMESTRE"), AULA intenta convertirlo al número correspondiente. No inventa la carrera si el documento no la identifica; el docente debe seleccionarla.
+- Se validó el PDF de ejemplo `METROLOGÍA Y NORMALIZACIÓN.pdf`: PDF 1.7, tres páginas, sin contraseña y con texto seleccionable. Su encabezado identifica el octavo cuatrimestre y la clave AI-0801.
+
+**Fuentes institucionales del catálogo:** [La Institución – oferta por campus](https://insunte.edu.mx/es/la-institucion/), [Ingeniería Industrial y de Sistemas – horarios](https://insunte.edu.mx/es/universidad/ingenieria-industrial-de-sistemas/), [Administración de Empresas – horarios](https://insunte.edu.mx/es/universidad/administracion-empresas/) y [Contaduría Pública – horarios](https://insunte.edu.mx/es/universidad/licenciatura-en-contaduria-publica/).
+
 ### 5 de diciembre de 2026 — Extracción automática de ficha de actividad desde el temario
 - Al leer el PDF en el Generador de actividades, AULA intenta completar carrera, cuatrimestre, sección, turno, fecha y lugar de entrega, además de nivel/semestre, únicamente cuando el documento contiene evidencia explícita.
 - Propone duración estimada, producto esperado y complejidad como recomendaciones editables; no los presenta como datos oficiales del temario.
