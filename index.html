@@ -188,9 +188,9 @@ details{margin-top:10px}.result{background:#f7f9fc;border-left:4px solid var(--b
 <div class="field"><label>Parcial que vas a importar/calificar</label><select id="attendancePartial"><option value="1">Primer parcial · S1–S3 (3 sesiones)</option><option value="2">Segundo parcial · S4–S7 (4 sesiones)</option><option value="3">Tercer parcial · S8–S11 (4 sesiones)</option></select></div>
 <div class="fields">
  <div class="field"><label for="manualAttendanceYear">Año de evaluación</label><select id="manualAttendanceYear"></select></div>
- <div class="field"><label for="manualAttendanceCuatrimestre">Cuatrimestre del año</label><select id="manualAttendanceCuatrimestre"><option value="1">Cuatrimestre 1</option><option value="2">Cuatrimestre 2</option><option value="3">Cuatrimestre 3</option></select></div>
+ <div class="field"><label for="manualAttendanceCuatrimestre">Cuatrimestre cursado (1.º a 9.º)</label><select id="manualAttendanceCuatrimestre"><option value="1">Cuatrimestre 1</option><option value="2">Cuatrimestre 2</option><option value="3">Cuatrimestre 3</option><option value="4">Cuatrimestre 4</option><option value="5">Cuatrimestre 5</option><option value="6">Cuatrimestre 6</option><option value="7">Cuatrimestre 7</option><option value="8">Cuatrimestre 8</option><option value="9">Cuatrimestre 9</option></select></div>
 </div>
-<div class="notice">El año y cuatrimestre seleccionados aplican tanto a la importación de Excel como a la captura manual. Cada ciclo conserva sus propias asistencias y calificaciones.</div>
+<div class="notice">El año de evaluación y el cuatrimestre cursado (1.º a 9.º) identifican el ciclo académico para la importación de Excel y la captura manual. Cada ciclo conserva sus propias asistencias y calificaciones.</div>
 <div class="notice">Corte general: únicamente S1–S11; el corte se identifica por número de sesión y no por la fecha escrita en el encabezado. Parciales: primero S1–S3, segundo S4–S7 y tercero S8–S11. Cada bloque completo de 3 retardos equivale a 1 falta; los justificantes (J) se excluyen del denominador. Las celdas vacías se cuentan como falta por defecto. S12–S16 nunca se toman en cuenta.</div>
 <div class="row"><input type="checkbox" id="blankIsAbsence" checked><label for="blankIsAbsence">Una celda vacía significa falta en mi formato.</label></div>
 </div>
@@ -251,7 +251,7 @@ details{margin-top:10px}.result{background:#f7f9fc;border-left:4px solid var(--b
 </main>
 <script>
 const FIXED_WEIGHTS=Object.freeze({rubric:50,attendance:20,classActivities:30});
-const fresh=()=>({activity:{title:"",summary:"",deliverables:[],rubric:[],penalties:[],teacherNotes:"",subject:"",group:"",modality:"",partial:3},students:[],attendance:{},manualAttendancePeriods:{},attendanceCalendar:{year:new Date().getFullYear(),cuatrimestre:Math.floor(new Date().getMonth()/4)+1},gradingModes:{},rubricWeight:50,attendanceWeight:20,classActivitiesWeight:30,results:{}});
+const fresh=()=>({activity:{title:"",summary:"",deliverables:[],rubric:[],penalties:[],teacherNotes:"",subject:"",group:"",modality:"",partial:3},students:[],attendance:{},manualAttendancePeriods:{},attendanceCalendar:{year:new Date().getFullYear(),cuatrimestre:1},gradingModes:{},rubricWeight:50,attendanceWeight:20,classActivitiesWeight:30,results:{}});
 let db=fresh();
 try{localStorage.removeItem("aula_inteligente_state_v2")}catch{}
 if(Array.isArray(db.students))db.students.forEach(s=>{if(s.classActivitiesPct==null)s.classActivitiesPct=100});
@@ -262,7 +262,7 @@ if(!db.attendance)db.attendance={};
 if(!db.manualAttendancePeriods)db.manualAttendancePeriods={};
 if(!db.attendanceCalendar)db.attendanceCalendar={year:new Date().getFullYear(),cuatrimestre:1};
 if(!Number.isInteger(Number(db.attendanceCalendar.year)))db.attendanceCalendar.year=new Date().getFullYear();
-if(![1,2,3].includes(Number(db.attendanceCalendar.cuatrimestre)))db.attendanceCalendar.cuatrimestre=Math.floor(new Date().getMonth()/4)+1;
+if(!Number.isInteger(Number(db.attendanceCalendar.cuatrimestre))||Number(db.attendanceCalendar.cuatrimestre)<1||Number(db.attendanceCalendar.cuatrimestre)>9)db.attendanceCalendar.cuatrimestre=1;
 if(!db.results)db.results={};
 if(!db.gradingModes||typeof db.gradingModes!=="object")db.gradingModes={};
 let parsedAttendance=null,files=[];
