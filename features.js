@@ -93,7 +93,7 @@ const featureMarkup = [
 '<div class="field"><label for="examPeriod">Periodo</label><input id="examPeriod" placeholder="Ej. Septiembre - diciembre 2026"></div><div class="field"><label for="examDate">Fecha</label><input id="examDate" type="date"></div>',
 '<div class="field wide"><label for="examTopic">Temas del examen</label><textarea id="examTopic" rows="3" placeholder="Carga desde la dosificación aprobada o pega los temas."></textarea></div>',
 '<div class="field wide"><label for="examCourseSyllabusPdf">PDF del temario de clase (para este examen)</label><input id="examCourseSyllabusPdf" type="file" accept=".pdf,application/pdf"><button type="button" class="secondary" id="readExamCourseSyllabus">Leer PDF del temario</button><span class="muted" id="examCourseSyllabusStatus">Sube el programa de la asignatura para extraer temas, subtemas y objetivos del examen.</span><div id="examCourseSyllabusProgress" hidden style="margin:10px 0 14px;padding:12px;border:1px solid var(--line,#d1d5db);border-radius:10px;background:var(--surface,#fff)"><div id="examCourseSyllabusProgressLabel" style="font-size:13px;font-weight:600">Preparando lectura local...</div><div role="progressbar" aria-label="Progreso de lectura del temario" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="examCourseSyllabusProgressTrack" style="height:10px;margin-top:8px;background:var(--soft,#e5e7eb);border-radius:999px;overflow:hidden"><div id="examCourseSyllabusProgressBar" style="height:100%;width:0%;border-radius:999px;background:var(--primary,#2563eb);transition:width .25s ease"></div></div><div style="display:flex;justify-content:space-between;gap:12px;margin-top:6px"><small id="examCourseSyllabusProgressDetail" class="muted">Procesamiento local en el navegador.</small><strong id="examCourseSyllabusProgressValue" style="font-size:13px">0%</strong></div></div><div id="examCourseSyllabusPreview"></div></div>',
-'<div class="field"><label for="examPartial">Parcial / unidad</label><select id="examPartial"><option value="0">Temario completo</option><option value="1">Primer parcial</option><option value="2">Segundo parcial</option><option value="3">Tercer parcial</option></select></div><div class="field"><label for="examOpportunityMode">Examen ordinario</label><select id="examOpportunityMode"><option value="both" selected>Generar primera y segunda oportunidad</option><option value="first">Solo primera oportunidad</option><option value="second">Solo segunda oportunidad</option></select></div>',
+'<div class="field"><label for="examPartial">Parcial / unidad</label><select id="examPartial"><option value="0">Temario completo</option><option value="1">Primer parcial</option><option value="2">Segundo parcial</option><option value="3">Tercer parcial</option></select></div><div class="field"><label for="examOpportunityMode">Examen ordinario</label><select id="examOpportunityMode"><option value="first" selected>Solo primera oportunidad</option><option value="second">Solo segunda oportunidad</option><option value="both">Generar primera y segunda oportunidad</option></select></div><div class="field"><label for="examSpeed">Velocidad de generación</label><select id="examSpeed"><option value="fast" selected>Ágil · reactivos concisos</option><option value="detailed">Detallado · explicaciones ampliadas</option></select></div>',
 '<div class="field wide"><button type="button" class="secondary" id="loadExamSyllabus">Cargar temas aprobados desde dosificación</button><span id="examSyllabusStatus" class="muted">También puedes escribir o pegar los temas.</span></div>',
 '<div class="field"><label for="examCount">Número de preguntas</label><select id="examCount"><option value="5">5</option><option value="8" selected>8</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></div><div class="field"><label for="examType">Tipo de reactivos</label><select id="examType"><option value="multiple">Opción múltiple</option><option value="truefalse">Verdadero / falso</option><option value="mixed" selected>Mixto</option></select></div>',
 '<div class="field"><label for="examDuration">Duración</label><select id="examDuration"><option>20 minutos</option><option selected>40 minutos</option><option>60 minutos</option><option>90 minutos</option></select></div><div class="field"><label for="examDifficulty">Dificultad</label><select id="examDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div></div>',
@@ -989,7 +989,8 @@ function examOutputTokenBudget(payload,questionCount){
  const promptChars=JSON.stringify(payload).length+FEATURE_EXAM_SYSTEM.length+160;
  const estimatedPromptTokens=Math.ceil(promptChars/2);
  const availableTokens=4096-estimatedPromptTokens-256;
- const desiredTokens=Math.min(2200,550+questionCount*80);
+ const fast=payload.generation_speed!=="detailed";
+ const desiredTokens=fast?Math.min(1800,430+questionCount*68):Math.min(2200,550+questionCount*80);
  if(availableTokens<650){
   throw new Error("El temario sigue siendo demasiado extenso para la ventana de Qwen. Reduce o selecciona menos temas, o baja el número de preguntas.");
  }
@@ -1033,28 +1034,35 @@ bind("generateExam","click",async()=>{
     const requestedType=$f("examType").value;
     const count=Number($f("examCount").value)||8;
     const mode=$f("examOpportunityMode")?.value||"first";
+    const speedMode=$f("examSpeed")?.value||"fast";
     const opportunityNames=mode==="both"?["first","second"]:[mode];
     const topicForPrompt=compactExamTopicText(topic);
     const syllabusForPrompt=compactExamSyllabusContext(uploadedCourseSyllabus);
+    const previousExam=featureState.exam&&norm(featureState.exam.subject)===norm(subject)&&norm(featureState.exam.topic)===norm(topic)?featureState.exam:null;
+    const opportunities=mode==="second"&&previousExam?.opportunities?.first
+      ?{first:previousExam.opportunities.first}:{};
+    let firstQuestions=opportunities.first?.questions||[];
     const shared={
       subject,topics:topicForPrompt,
       course_context:syllabusForPrompt,
       difficulty:$f("examDifficulty").value,question_count:count,
+      generation_speed:speedMode,
       question_type:requestedType==="multiple"?"Opción múltiple (cuatro opciones)":requestedType==="truefalse"?"Verdadero o falso":"Mezcla equilibrada de opción múltiple y verdadero/falso",
-      rules:["Distribuye las preguntas entre los temas proporcionados.","Una sola respuesta correcta por reactivo; distractores plausibles.","No uses preguntas de opinión ni contenidos ajenos al temario.","Incluye una explicación breve de la respuesta correcta."],
-      output_schema:{title:"",coverage:[{topic:"",question_numbers:[1]}],questions:[{type:"multiple_choice o true_false",question:"",options:["","","",""],correct_answer:"",explanation:"breve",points:1}]}
+      rules:speedMode==="fast"
+        ?["Distribuye los reactivos entre los temas indicados.","Pregunta directa y clara, máximo 22 palabras.","Cuatro opciones breves y plausibles; una sola correcta.","Explicación de máximo 12 palabras. No agregues introducciones ni comentarios."]
+        :["Distribuye las preguntas entre los temas proporcionados.","Una sola respuesta correcta por reactivo; distractores plausibles.","No uses preguntas de opinión ni contenidos ajenos al temario.","Incluye una explicación breve de la respuesta correcta."],
+      output_schema:{title:"",questions:[{type:"multiple_choice o true_false",question:"",options:["","","",""],correct_answer:"",explanation:"breve",points:1}]}
     };
-    const opportunities={};
-    let firstQuestions=[];
     for(const opportunity of opportunityNames){
       const label=opportunity==="first"?"PRIMERA OPORTUNIDAD":"SEGUNDA OPORTUNIDAD";
       $f("examStatus").textContent="Generando "+label.toLowerCase()+"...";
       const payload={
         ...shared,
         exam_type:"Examen ordinario · "+label,
-        instructions:opportunity==="second"
+        instructions:(opportunity==="second"
           ?"Crea una evaluación equivalente en cobertura, nivel, extensión y dificultad a la primera oportunidad, pero con reactivos, casos, datos y distractores diferentes. No reutilices ni parafrasees preguntas de la primera oportunidad."
-          :"Crea la primera oportunidad del examen ordinario, con reactivos originales y cobertura equilibrada del temario.",
+          :"Crea la primera oportunidad del examen ordinario, con reactivos originales y cobertura equilibrada del temario.")
+          +(speedMode==="fast"?" Mantén preguntas y opciones concisas; explica cada respuesta en una sola frase de máximo 12 palabras.":""),
         ...(opportunity==="second"&&firstQuestions.length?{questions_to_avoid:firstQuestions.slice(0,8).map(q=>String(q.question||"").slice(0,65))}:{})
       };
       const response=await requestExamJsonWithFallback(payload,count);
@@ -1085,8 +1093,8 @@ bind("generateExam","click",async()=>{
     featureState.examOpportunity=opportunityNames.includes("first")?"first":"second";
     featureState.examVariant="A";
     renderExam();
-    if($f("examOpportunitySelect"))$f("examOpportunitySelect").disabled=opportunityNames.length<2;
-    $f("examStatus").textContent=(opportunities.first?"Primera oportunidad: "+opportunities.first.questions.length+" reactivos. ":"")+(opportunities.second?"Segunda oportunidad: "+opportunities.second.questions.length+" reactivos. ":"")+"Cada oportunidad cuenta con versiones A y B.";
+    if($f("examOpportunitySelect"))$f("examOpportunitySelect").disabled=!(opportunities.first&&opportunities.second);
+    $f("examStatus").textContent=(opportunities.first?"Primera oportunidad: "+opportunities.first.questions.length+" reactivos. ":"")+(opportunities.second?"Segunda oportunidad: "+opportunities.second.questions.length+" reactivos. ":"")+(opportunities.first&&!opportunities.second?"La segunda puede generarse después sin repetir estos reactivos. ":"")+"Cada oportunidad cuenta con versiones A y B.";
   }catch(error){$f("examStatus").textContent="No se pudo crear el examen: "+describeLocalLLMError(error);}
   finally{button.disabled=false;}
 });
