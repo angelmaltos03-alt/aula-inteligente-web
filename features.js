@@ -148,8 +148,8 @@ const COURSE_SYLLABUS_SYSTEM="Eres un lector académico experto de programas de 
 async function readCourseSyllabusPdf(file){
  if(!file)throw new Error("Selecciona el PDF del temario.");
  if((file.name.split(".").pop()||"").toLowerCase()!=="pdf"&&file.type!=="application/pdf")throw new Error("Este cargador acepta PDF. Convierte el archivo a PDF antes de subirlo.");
- const extracted=await extractTextInBrowser(file);
- if(String(extracted||"").trim().length<50)throw new Error("El PDF no contiene suficiente texto legible. Revisa el escaneo o su calidad.");
+ let extracted;\n try{extracted=await extractTextInBrowser(file);}\n catch(error){throw new Error("Falló la extracción del PDF: "+syllabusReadError(error));}
+ if(String(extracted||"").trim().length<50)throw new Error("El PDF se abrió, pero no contiene suficiente texto legible. Si es un escaneo, revisa su nitidez; también puedes volver a exportarlo como PDF con texto seleccionable.");
  const source=String(extracted).trim();
  const excerpt=source.length>20000?source.slice(0,12000)+"\n\n[Fragmento intermedio omitido]\n\n"+source.slice(-7000):source;
  const payload={
@@ -181,6 +181,15 @@ async function readCourseSyllabusPdf(file){
   career:String(parsed.career||""),section:String(parsed.section||""),shift:String(parsed.shift||""),dueDate:String(parsed.due_date||""),deliveryPlace:String(parsed.delivery_place||""),
   durationRecommendation:String(parsed.duration_recommendation||""),productRecommendation:String(parsed.product_recommendation||""),complexityRecommendation:String(parsed.complexity_recommendation||""),
   objectiveOptions:asArray(parsed.objective_options).map(String).filter(Boolean),specificObjectiveOptions:asArray(parsed.specific_objective_options).map(String).filter(Boolean),skillsOptions:asArray(parsed.skills_options).map(String).filter(Boolean),
+  subject:String(parsed.subject||""),courseCode:String(parsed.course_code||""),
+  academicLevel:String(parsed.academic_level||""),term:String(parsed.term||""),
+  learningPurpose:String(parsed.learning_purpose||""),
+  units,guidedActivities:asArray(parsed.guided_activities).map(String),
+  independentActivities:asArray(parsed.independent_activities).map(String),
+  courseAssessmentCriteria:asArray(parsed.course_assessment_criteria),
+  notes:asArray(parsed.notes).map(String)
+ };
+},specificObjectiveOptions:asArray(parsed.specific_objective_options).map(String).filter(Boolean),skillsOptions:asArray(parsed.skills_options).map(String).filter(Boolean),
   subject:String(parsed.subject||""),courseCode:String(parsed.course_code||""),
   academicLevel:String(parsed.academic_level||""),term:String(parsed.term||""),
   learningPurpose:String(parsed.learning_purpose||""),
@@ -280,7 +289,7 @@ async function handleCourseSyllabusPdf(slot){
   if(slot==="activity")applyCourseSyllabusToForm(slot);
   status.textContent="Temario leído. Se completaron los campos identificables; revisa las propuestas y confirma los datos inferidos.";
  }catch(error){
-  status.textContent="No se pudo leer el temario: "+error.message;
+  status.textContent="No se pudo leer el temario: "+syllabusReadError(error);
  }finally{button.disabled=false;}
 }
 bind("readGenCourseSyllabus","click",()=>handleCourseSyllabusPdf("activity"));
