@@ -138,6 +138,25 @@ Los formatos indicados en la interfaz incluyen PDF, DOCX, Excel XLSX/XLS/CSV, TX
 
 La propuesta de dosificación es una ayuda para el docente. Debe verificarse con el programa oficial, la duración del cuatrimestre y el avance real del grupo antes de generar actividades o exámenes.
 
+## Carga directa del PDF del temario en Rúbrica y Examen
+
+Los módulos **Generador de rúbricas / actividades NEMAX** y **Modo examen** incluyen cada uno su propio campo para cargar el PDF del programa o temario de clase. No es necesario abrir primero el módulo general de dosificación.
+
+Al pulsar **Leer PDF del temario**, el sistema:
+1. Extrae texto del PDF con el lector del navegador. Si el documento es escaneado, intenta OCR con los recursos de lectura disponibles.
+2. Identifica denominación de la asignatura, clave, cuatrimestre/semestre y fines de aprendizaje.
+3. Extrae unidades, temas y subtemas, conservando en lo posible su numeración y título.
+4. Recupera actividades bajo conducción académica y actividades independientes.
+5. Extrae los criterios de evaluación del programa y los porcentajes que aparecen en el documento.
+6. Muestra los temas para que el docente pueda seleccionar cuáles se usarán en la actividad o examen.
+7. Envía al generador únicamente los contenidos seleccionados y el texto del temario como contexto de referencia.
+
+El ejemplo de programa de **Metrología y Normalización** contiene los datos de asignatura, clave AI-0801, octavo cuatrimestre, fines de aprendizaje, cinco unidades temáticas, actividades de aprendizaje bajo conducción de un académico e independientes, y criterios de evaluación. El lector está diseñado para buscar esas secciones, sin depender de que otro programa use exactamente los mismos títulos.
+
+**Importante sobre las ponderaciones:** los porcentajes de evaluación que se extraen del PDF se muestran como información propia del programa académico. No reemplazan la ponderación de evaluación predeterminada de AULA: 50% rúbrica, 20% asistencia y 30% actividades de clase. El docente debe revisar la información extraída antes de generar y aplicar una actividad o examen.
+
+El cargador directo admite PDF. Los PDF con texto seleccionable son más rápidos; los escaneos manuscritos o de baja calidad pueden requerir revisión manual. El procesamiento y la extracción se ejecutan en el navegador; las bibliotecas de PDF/OCR pueden descargarse desde CDN y el análisis estructurado requiere el modelo local preparado.
+
 ## 8. Compatibilidad multiplataforma
 
 La interfaz está diseñada para:
