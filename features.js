@@ -350,7 +350,7 @@ function courseSyllabusPartialGroups(syllabus){
   units:(syllabus.units||[]).map((unit,unitIndex)=>({
    unit,unitIndex,
    topics:(unit.topics||[]).map(topic=>({topic,index:syllabus.units.flatMap(item=>item.topics||[]).indexOf(topic)}))
-    .filter(item=>Number(item.topic.suggestedPartial)||1===partial)
+    .filter(item=>(Number(item.topic.suggestedPartial)||1)===partial)
   })).filter(entry=>entry.topics.length)
  }));
  return groups;
