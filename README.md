@@ -121,8 +121,8 @@ Presenta el fragmento del trabajo que sustenta la evaluación de un criterio, pa
 ### Tutor IA por alumno
 Utiliza el contexto disponible de la actividad, el trabajo y la retroalimentación para explicar conceptos y sugerir pasos de mejora o práctica.
 
-### Generador de actividades / rúbricas NEMAX
-Ayuda a preparar consignas, productos y rúbricas. La vista imprimible sigue el formato institucional de rúbrica específica de actividad, con criterios y puntuaciones originales que suman 50 puntos, observaciones y firma docente.
+### Generador automático de actividades / rúbricas NEMAX
+Construye actividades directamente en el navegador, sin depender de IA generativa ni de que Qwen esté preparado. Utiliza asignatura, temas, producto y complejidad para crear los cuatro campos pedagógicos, instrucciones, pasos, requisitos, materiales y una rúbrica de cinco criterios que suma exactamente 50 puntos. La vista imprimible conserva el formato institucional NEMAX, con observaciones y firma docente.
 
 ### Modo examen
 Permite generar versiones A/B, mezclar reactivos y opciones y calificar preguntas objetivas. El docente debe revisar el examen generado antes de aplicarlo y confirmar que corresponda al temario y al formato institucional vigente.
@@ -146,10 +146,10 @@ Al pulsar **Leer PDF del temario**, el sistema:
 1. Extrae el texto del PDF en el navegador y analiza asignatura, clave, objetivos, unidades, temas y subtemas.
 2. Recupera actividades bajo conducción académica e independientes, además de los criterios de evaluación y sus porcentajes.
 3. Solicita evidencia textual para cada dato administrativo. Asignatura, carrera, academia, docente, cuatrimestre, sección, turno, fecha, lugar, nivel y duración se completan solo si el dato puede respaldarse con el texto fuente; los demás quedan vacíos.
-4. Conserva los fines de aprendizaje originales y propone por separado objetivo general, aprendizaje esperado, objetivo específico y habilidades.
-5. Alinea esas propuestas con el producto esperado que haya seleccionado el docente. El producto no se cambia automáticamente.
-6. Muestra los temas y fragmentos de origen para que el docente pueda revisar la extracción.
-7. Envía al generador los temas seleccionados y el contexto del temario para diseñar la actividad y una rúbrica de 50 puntos.
+4. Identifica los fines de aprendizaje y objetivos del curso cuando aparecen expresamente, pero no inventa ni redacta los cuatro campos de la actividad.
+5. Muestra los temas y fragmentos de origen para que el docente pueda revisar la extracción.
+6. El docente selecciona los temas, el producto esperado y la complejidad. El lector no cambia esas decisiones automáticamente.
+7. El generador NEMAX construye los cuatro campos pedagógicos, instrucciones, pasos y una rúbrica de cinco criterios (10 puntos cada uno) mediante plantillas locales; no llama a Qwen.
 
 El ejemplo de programa de **Metrología y Normalización** contiene los datos de asignatura, clave AI-0801, octavo cuatrimestre, fines de aprendizaje, cinco unidades temáticas, actividades de aprendizaje bajo conducción de un académico e independientes, y criterios de evaluación. El lector está diseñado para buscar esas secciones, sin depender de que otro programa use exactamente los mismos títulos.
 
@@ -307,11 +307,11 @@ AULA es una herramienta de apoyo, no sustituye la revisión del docente. El doce
 **Motor de IA local:** Qwen3.5 / WebLLM / WebGPU  
 **Datos académicos:** sesión temporal en el navegador
 
-## Lectura local de temarios y generación de actividades con IA
+## Lectura local de temarios y generación automática de actividades
 
 El botón **Leer PDF del temario** extrae y organiza texto, unidades, temas, clave de asignatura, cuatrimestre, fines de aprendizaje, objetivos y actividades mediante reglas ejecutadas dentro del navegador. Esta etapa no llama a Qwen3.5 ni requiere preparar el modelo. PDF.js conserva los saltos de línea del documento para mejorar la identificación de títulos, unidades y subtemas. Los datos administrativos o pedagógicos que no aparecen expresamente en el documento se mantienen vacíos; no se inventan ni se completan por inferencia.
 
-El docente selecciona **Producto esperado** y **Complejidad** en el formulario. Al pulsar **Generar actividad con IA local**, Qwen3.5 utiliza esos valores, los temas detectados y el texto del temario para redactar siempre, desde cero, los cuatro campos: objetivo general, aprendizaje esperado, objetivo específico y habilidades. No se limita a copiar un objetivo del PDF ni depende de que los campos estén vacíos. También diseña instrucciones y una rúbrica de 4 a 6 criterios que suman 50 puntos. Los fines de aprendizaje, objetivos del curso y demás información extraída sirven como fundamento académico para las nuevas formulaciones.
+El docente selecciona **Producto esperado** y **Complejidad** en el formulario. Al pulsar **Generar actividad automáticamente**, el generador toma los temas detectados o escritos y construye los cuatro campos: objetivo general, aprendizaje esperado, objetivo específico y habilidades a desarrollar. También prepara instrucciones, pasos, requisitos, materiales y una rúbrica de cinco criterios de 10 puntos cada uno. La redacción se adapta al producto: investigación técnica, estudio de caso, presentación y exposición, mapa conceptual o comparativo, proyecto aplicado o reporte escrito. La complejidad modifica el nivel de desempeño esperado. Todo se genera mediante reglas y plantillas locales; no se envían los contenidos a un modelo generativo.
 
 La barra porcentual del lector muestra el avance de extracción por páginas, OCR cuando sea necesario y clasificación local; no representa una estimación de tiempo restante.
 
