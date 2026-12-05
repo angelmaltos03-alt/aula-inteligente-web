@@ -249,7 +249,7 @@ function applyCourseSyllabusToForm(slot){
  }
  $f(prefix+"CourseSyllabusStatus").textContent=topics.length+" temas incorporados desde "+syllabus.fileName+".";
 }
-async function handleCourseSyllabusPdf(slot){
+async async function handleCourseSyllabusPdf(slot){
  const prefix=slot==="activity"?"gen":"exam";
  const file=$f(prefix+"CourseSyllabusPdf").files?.[0];
  const button=$f(slot==="activity"?"readGenCourseSyllabus":"readExamCourseSyllabus");
