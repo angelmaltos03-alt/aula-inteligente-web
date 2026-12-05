@@ -252,6 +252,11 @@ Esto inicia el servidor definido en `server.js`. La ruta pública de GitHub Page
 
 **Fuentes institucionales del catálogo:** [Inscripción Universidad Presencial – catálogo de 11 carreras y turnos](https://insunte.edu.mx/es/producto/incorporacion-universidad/), [La Institución – oferta por campus](https://insunte.edu.mx/es/la-institucion/), [Ingeniería Industrial y de Sistemas – horarios](https://insunte.edu.mx/es/universidad/ingenieria-industrial-de-sistemas/), [Administración de Empresas – horarios](https://insunte.edu.mx/es/universidad/administracion-empresas/) y [Contaduría Pública – horarios](https://insunte.edu.mx/es/universidad/licenciatura-en-contaduria-publica/).
 
+### 5 de diciembre de 2026 — Optimización de velocidad del lector de temarios
+- El análisis usa un extracto distribuido por el documento, con un límite de contexto para evitar enviar texto excesivo al modelo.
+- La respuesta de Qwen3.5 es más compacta: genera una propuesta por campo pedagógico y evita citas repetidas para cada subtema.
+- El presupuesto máximo de salida se ajusta al tamaño del temario; documentos cortos solicitan menos tokens y documentos largos conservan un margen mayor.
+- Se mantiene una sola pasada de análisis y se preservan los campos administrativos con evidencia textual, los temas y las actividades.
 ### 5 de diciembre de 2026 — Extracción automática de ficha y diseño de actividad desde el temario
 - El lector identifica asignatura, clave, carrera, academia, docente, cuatrimestre/semestre, sección, turno, fecha, lugar, nivel y duración únicamente cuando existe evidencia textual verificable en el PDF. Si no encuentra el dato o no puede respaldarlo con una cita del documento, deja el campo vacío.
 - Los fines de aprendizaje del programa se conservan como fuente. A partir de esos fines, las unidades, temas y actividades, el modelo propone por separado objetivo general, aprendizaje esperado, objetivo específico y habilidades a desarrollar.
