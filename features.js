@@ -892,6 +892,37 @@ function renderExam(){
   $f("examAttemptResult").innerHTML="";
 }
 
+function compactExamTopicText(value,maxChars=5200){
+ const lines=String(value||"").split(/\r?\n|[;•]+/).map(line=>line.trim()).filter(Boolean);
+ const unique=[...new Set(lines)];
+ const kept=[];let used=0;
+ for(const line of unique.slice(0,32)){
+  const clean=line.slice(0,220);
+  if(used+clean.length+1>maxChars)break;
+  kept.push(clean);used+=clean.length+1;
+ }
+ return kept.join("\n").slice(0,maxChars);
+}
+function compactExamSyllabusContext(syllabus){
+ if(!syllabus)return null;
+ return {
+  subject:String(syllabus.subject||"").slice(0,120),
+  course_code:String(syllabus.course_code||"").slice(0,40),
+  academic_level:String(syllabus.academic_level||"").slice(0,80),
+  term:String(syllabus.term||"").slice(0,60),
+  learning_purpose:String(syllabus.learning_purpose||"").slice(0,900)
+ };
+}
+function examOutputTokenBudget(payload,questionCount){
+ const promptChars=JSON.stringify(payload).length+FEATURE_EXAM_SYSTEM.length+160;
+ const estimatedPromptTokens=Math.ceil(promptChars/2.6);
+ const availableTokens=4096-estimatedPromptTokens-180;
+ const desiredTokens=Math.min(2500,700+questionCount*95);
+ if(availableTokens<650){
+  throw new Error("El temario sigue siendo demasiado extenso para la ventana de Qwen. Reduce o selecciona menos temas, o baja el número de preguntas.");
+ }
+ return Math.max(650,Math.min(desiredTokens,availableTokens));
+}
 bind("generateExam","click",async()=>{
   try{ensureModel();}catch(error){return alert(error.message);}
   const subject=$f("examSubject").value.trim();
@@ -909,14 +940,15 @@ bind("generateExam","click",async()=>{
     const count=Number($f("examCount").value)||8;
     const mode=$f("examOpportunityMode")?.value||"first";
     const opportunityNames=mode==="both"?["first","second"]:[mode];
+    const topicForPrompt=compactExamTopicText(topic);
+    const syllabusForPrompt=compactExamSyllabusContext(uploadedCourseSyllabus);
     const shared={
-      subject,topics:topic,selected_syllabus_topics:selectedSyllabusTopics,
-      uploaded_course_syllabus:uploadedCourseSyllabus,
-      syllabus_source_excerpt:uploadedCourseSyllabus?.source_excerpt||window.AULA_SYLLABUS?.getSourceExcerpt()||"",
+      subject,topics:topicForPrompt,
+      course_context:syllabusForPrompt,
       difficulty:$f("examDifficulty").value,question_count:count,
-      question_type:requestedType==="multiple"?"Solo opción múltiple":requestedType==="truefalse"?"Solo verdadero/falso":"Mezcla equilibrada de opción múltiple y verdadero/falso",
-      rules:["Cubre los temas seleccionados de manera equilibrada.","Cada reactivo debe tener una sola respuesta correcta sustentada en los temas proporcionados.","Los distractores deben ser plausibles.","No incluyas preguntas de opinión ni respuestas abiertas.","No introduzcas temas ajenos al temario seleccionado.","Mantén el nivel universitario."],
-      output_schema:{title:"",coverage:[{topic:"",question_numbers:[1,2]}],questions:[{type:"multiple_choice o true_false",question:"",options:["","","",""],correct_answer:"",explanation:"",points:1}]}
+      question_type:requestedType==="multiple"?"Opción múltiple (cuatro opciones)":requestedType==="truefalse"?"Verdadero o falso":"Mezcla equilibrada de opción múltiple y verdadero/falso",
+      rules:["Distribuye las preguntas entre los temas proporcionados.","Una sola respuesta correcta por reactivo; distractores plausibles.","No uses preguntas de opinión ni contenidos ajenos al temario.","Incluye una explicación breve de la respuesta correcta."],
+      output_schema:{title:"",coverage:[{topic:"",question_numbers:[1]}],questions:[{type:"multiple_choice o true_false",question:"",options:["","","",""],correct_answer:"",explanation:"breve",points:1}]}
     };
     const opportunities={};
     let firstQuestions=[];
@@ -929,9 +961,9 @@ bind("generateExam","click",async()=>{
         instructions:opportunity==="second"
           ?"Crea una evaluación equivalente en cobertura, nivel, extensión y dificultad a la primera oportunidad, pero con reactivos, casos, datos y distractores diferentes. No reutilices ni parafrasees preguntas de la primera oportunidad."
           :"Crea la primera oportunidad del examen ordinario, con reactivos originales y cobertura equilibrada del temario.",
-        ...(opportunity==="second"&&firstQuestions.length?{questions_to_avoid:firstQuestions.map(q=>({question:q.question,correct_answer:q.correctAnswer}))}:{})
+        ...(opportunity==="second"&&firstQuestions.length?{questions_to_avoid:firstQuestions.map(q=>String(q.question||"").slice(0,160)).slice(0,count)}:{})
       };
-      const response=await requestLocalLLMJson(payload,2600,FEATURE_EXAM_SYSTEM);
+      const response=await requestLocalLLMJson(payload,examOutputTokenBudget(payload,count),FEATURE_EXAM_SYSTEM);
       let questions=cleanExamQuestions(response.questions,requestedType);
       if(opportunity==="second"&&firstQuestions.length){
         const firstSet=new Set(firstQuestions.map(question=>norm(question.question)));
@@ -961,7 +993,7 @@ bind("generateExam","click",async()=>{
     renderExam();
     if($f("examOpportunitySelect"))$f("examOpportunitySelect").disabled=opportunityNames.length<2;
     $f("examStatus").textContent=(opportunities.first?"Primera oportunidad: "+opportunities.first.questions.length+" reactivos. ":"")+(opportunities.second?"Segunda oportunidad: "+opportunities.second.questions.length+" reactivos. ":"")+"Cada oportunidad cuenta con versiones A y B.";
-  }catch(error){$f("examStatus").textContent="No se pudo crear el examen: "+error.message;}
+  }catch(error){$f("examStatus").textContent="No se pudo crear el examen: "+describeLocalLLMError(error);}
   finally{button.disabled=false;}
 });
 
