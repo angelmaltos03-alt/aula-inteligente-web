@@ -171,7 +171,7 @@ function populateInsunteCareerSelect(careerId,shiftId){
 function setInsunteCareerFromText(id,value){
  const select=$f(id);if(!select||select.value||!value)return;
  const text=normalizeAcademicText(value),careers=INSUNTE_CAREERS_BY_SHIFT.sabatino;
- let match=careers.find(name=>normalizeAcademicText(name)===text);
+ let match=careers.find(name=>{const normalized=normalizeAcademicText(name);return normalized===text||(normalized.length>5&&text.includes(normalized));});
  if(!match){
   if(text.includes("manufactura"))match="Ingeniería Industrial en Manufactura";
   else if(text.includes("sistema"))match="Ingeniería Industrial y de Sistemas";
@@ -180,6 +180,10 @@ function setInsunteCareerFromText(id,value){
   else if(text.includes("negocio"))match="Negocios Internacionales";
   else if(text.includes("psicologia"))match="Psicología Humanista";
   else if(text.includes("derecho"))match="Derecho";
+  else if(text.includes("arquitectura"))match="Arquitectura";
+  else if(text.includes("comunicacion"))match="Ciencias de la Comunicación";
+  else if(text.includes("criminologia"))match="Criminología";
+  else if(text.includes("administrador"))match="Ingeniería Industrial Administrador";
  }
  if(match&&careers.includes(match))select.value=match;
  else if(String(value).trim()&&!["ingenieria","licenciatura","universidad","insunte"].includes(text)){select.add(new Option(String(value),String(value)));select.value=String(value);}
