@@ -265,7 +265,7 @@ async function readCourseSyllabusPdf(file,onProgress=null,options={}){
   }
  };
  const parsed=await requestLocalLLMJson(payload,1900,COURSE_SYLLABUS_SYSTEM);
- const normalizeSourceEvidence=value=>String(value||"").toLocaleLowerCase("es-MX").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/\\s+/g," ").trim();
+ const normalizeSourceEvidence=value=>String(value||"").toLocaleLowerCase("es-MX").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim();
  const normalizedSource=normalizeSourceEvidence(source);
  const explicitField=(value,evidence)=>{
   const clean=String(value||"").trim();if(!clean)return "";
