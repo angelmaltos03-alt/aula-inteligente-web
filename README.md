@@ -332,3 +332,9 @@ El examen también realiza reintentos automáticos cuando el motor detecta que e
 ### Selección de temas por parcial, unidad y tema
 
 La lectura del PDF organiza las unidades y sus temas en tres grupos: Primer parcial (S1–S3), Segundo parcial (S4–S7) y Tercer parcial (S8–S11). La distribución sugerida sigue la secuencia de unidades del temario. El docente puede seleccionar o desmarcar todo un parcial, una unidad completa o temas individuales dentro de cada unidad. Las selecciones se reflejan en los contadores y solo los temas seleccionados se incorporan al generador NEMAX o al examen.
+
+### Generación ágil de exámenes ordinarios
+- La primera oportunidad se genera por defecto para que el docente obtenga el primer examen sin esperar a que termine también la segunda versión.
+- La segunda oportunidad puede generarse después. Si se conserva el mismo tema y asignatura en la sesión, el generador usa la primera como referencia para evitar reactivos repetidos.
+- El modo **Ágil** reduce el texto de las preguntas, opciones y explicaciones, y ajusta el presupuesto de salida del modelo local. El modo **Detallado** conserva explicaciones más amplias.
+- Las versiones A y B siguen creándose localmente mediante mezcla de reactivos y opciones, sin una segunda inferencia de IA.
