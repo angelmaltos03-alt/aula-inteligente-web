@@ -236,6 +236,13 @@ Esto inicia el servidor definido en `server.js`. La ruta pública de GitHub Page
 
 ## 12. Historial de mejoras
 
+### 5 de diciembre de 2026 — Extracción automática de ficha de actividad desde el temario
+- Al leer el PDF en el Generador de actividades, AULA intenta completar carrera, cuatrimestre, sección, turno, fecha y lugar de entrega, además de nivel/semestre, únicamente cuando el documento contiene evidencia explícita.
+- Propone duración estimada, producto esperado y complejidad como recomendaciones editables; no los presenta como datos oficiales del temario.
+- Genera varias alternativas derivadas del programa para objetivo general/aprendizaje esperado, objetivo específico y habilidades a desarrollar. El docente puede elegir cada propuesta desde listas y modificar el texto.
+- Los campos que no aparezcan en el PDF permanecen vacíos o conservan el valor que el docente ya haya capturado; no se inventan fechas, lugares ni datos de grupo.
+- La lectura continúa utilizando el motor local configurado en AULA; el PDF debe contener texto legible. Los escaneos requieren OCR compatible.
+
 ### 5 de diciembre de 2026 — Carga directa del PDF del temario en Rúbrica y Examen
 - Se confirmó el cargador independiente de PDF dentro del Generador de actividades/rúbricas NEMAX y del Modo examen.
 - Se corrigió el manejador asíncrono de lectura del PDF para que la extracción y el análisis del temario puedan completarse sin error de sintaxis.
