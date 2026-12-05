@@ -324,3 +324,6 @@ El módulo **Generador de rúbricas / actividades NEMAX** construye las activida
 ### Optimización del contexto de examen local
 
 El generador de exámenes envía a Qwen un contexto compacto: asignatura, clave, nivel, propósito formativo y temas seleccionados. No vuelve a mandar el texto íntegro del PDF ni duplica la lista de temas ya incluida en la consigna. Los temas escritos se limitan a una selección compacta para evitar superar la ventana de contexto de 4,096 tokens de Qwen3.5. El límite de salida se calcula de acuerdo con la cantidad de preguntas y el tamaño estimado de la solicitud. La primera y segunda oportunidad siguen generándose por separado y conservan sus versiones A/B.
+
+
+El examen también realiza reintentos automáticos cuando el motor detecta que el prompt excede la ventana de contexto: reduce progresivamente la lista de temas y los datos secundarios del programa, conservando los temas prioritarios. La aplicación versiona explícitamente el script para evitar reutilizar una copia anterior en caché.
