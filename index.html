@@ -794,7 +794,7 @@ async function extractTextInBrowser(file,onProgress=null){
   if(text.length<10)throw new Error("No encontré texto seleccionable en las diapositivas.");
   return text;
  }
- if(ext==="pdf"){
+ if(ext==="pdf"||file.type==="application/pdf"){
   const report=message=>{if(typeof onProgress==="function")onProgress(message);};
   report("1/3 · Revisando el archivo PDF...");
   const fileBytes=new Uint8Array(await file.arrayBuffer());
@@ -2910,7 +2910,7 @@ function refresh(){
 }
 drawRubric();drawPenalties();refresh();health();
 if("serviceWorker" in navigator){
- window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(error=>console.warn("No se pudo habilitar el modo instalable:",error)));
+ window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).catch(error=>console.warn("No se pudo habilitar el modo instalable:",error)));
 }
 </script>
 <script src="features.js"></script>
