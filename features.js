@@ -148,7 +148,9 @@ const COURSE_SYLLABUS_SYSTEM="Eres un lector académico experto de programas de 
 async function readCourseSyllabusPdf(file){
  if(!file)throw new Error("Selecciona el PDF del temario.");
  if((file.name.split(".").pop()||"").toLowerCase()!=="pdf"&&file.type!=="application/pdf")throw new Error("Este cargador acepta PDF. Convierte el archivo a PDF antes de subirlo.");
- let extracted;\n try{extracted=await extractTextInBrowser(file);}\n catch(error){throw new Error("Falló la extracción del PDF: "+syllabusReadError(error));}
+ let extracted;
+ try{extracted=await extractTextInBrowser(file);}
+ catch(error){throw new Error("Falló la extracción del PDF: "+syllabusReadError(error));}
  if(String(extracted||"").trim().length<50)throw new Error("El PDF se abrió, pero no contiene suficiente texto legible. Si es un escaneo, revisa su nitidez; también puedes volver a exportarlo como PDF con texto seleccionable.");
  const source=String(extracted).trim();
  const excerpt=source.length>20000?source.slice(0,12000)+"\n\n[Fragmento intermedio omitido]\n\n"+source.slice(-7000):source;
