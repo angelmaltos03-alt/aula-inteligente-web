@@ -73,8 +73,8 @@ const featureMarkup = [
 '<div class="field"><label for="genPartial">Parcial de referencia</label><select id="genPartial"><option value="0">Temario completo</option><option value="1">Primer parcial · S1–S3</option><option value="2">Segundo parcial · S4–S7</option><option value="3">Tercer parcial · S8–S11</option></select></div><div class="field"><button type="button" class="secondary" id="loadGenSyllabus">Cargar temas aprobados del parcial</button><span class="muted" id="genSyllabusStatus"></span></div>',
 '<div class="field wide"><label for="genCourseSyllabusPdf">PDF del temario de clase (para esta actividad/rúbrica)</label><input id="genCourseSyllabusPdf" type="file" accept=".pdf,application/pdf"><button type="button" class="secondary" id="readGenCourseSyllabus">Leer PDF del temario</button><span class="muted" id="genCourseSyllabusStatus">Sube el programa de la asignatura, antología o temario en PDF. Se extraerán unidades, objetivos y actividades.</span><div id="genCourseSyllabusPreview"></div></div>',
 '<div class="field"><label for="genTeacher">Docente</label><input id="genTeacher" placeholder="Nombre del docente"></div><div class="field"><label for="genAcademy">Academia</label><input id="genAcademy" value="INGENIERÍA"></div>',
-'<div class="field"><label for="genCareer">Carrera INSUNTE · Torreón</label><select id="genCareer"><option value="">Selecciona carrera</option></select></div><div class="field"><label for="genTerm">Cuatrimestre</label><select id="genTerm"><option value="">Selecciona cuatrimestre</option><option value="1">1.º Cuatrimestre</option><option value="2">2.º Cuatrimestre</option><option value="3">3.º Cuatrimestre</option><option value="4">4.º Cuatrimestre</option><option value="5">5.º Cuatrimestre</option><option value="6">6.º Cuatrimestre</option><option value="7">7.º Cuatrimestre</option><option value="8">8.º Cuatrimestre</option><option value="9">9.º Cuatrimestre</option></select></div>',
-'<div class="field"><label for="genSection">Sección</label><input id="genSection" placeholder="Ej. A"></div><div class="field"><label for="genShift">Turno</label><select id="genShift"><option value="">Selecciona modalidad</option><option value="sabatino">Ejecutivo Sabatino</option><option value="dominical">Ejecutivo Dominical</option></select><small class="muted">Catálogo de carreras publicado para campus Torreón; la institución muestra modalidades mixtas sabatina y dominical.</small></div>',
+'<div class="field"><label for="genCareer">Carrera INSUNTE</label><select id="genCareer"><option value="">Selecciona carrera</option></select></div><div class="field"><label for="genTerm">Cuatrimestre</label><select id="genTerm"><option value="">Selecciona cuatrimestre</option><option value="1">1.º Cuatrimestre</option><option value="2">2.º Cuatrimestre</option><option value="3">3.º Cuatrimestre</option><option value="4">4.º Cuatrimestre</option><option value="5">5.º Cuatrimestre</option><option value="6">6.º Cuatrimestre</option><option value="7">7.º Cuatrimestre</option><option value="8">8.º Cuatrimestre</option><option value="9">9.º Cuatrimestre</option></select></div>',
+'<div class="field"><label for="genSection">Sección</label><input id="genSection" placeholder="Ej. A"></div><div class="field"><label for="genShift">Turno</label><select id="genShift"><option value="">Selecciona modalidad</option><option value="sabatino">Ejecutivo Sabatino</option><option value="dominical">Ejecutivo Dominical</option></select><small class="muted">Catálogo institucional de 11 programas. La apertura por campus y modalidad debe confirmarse con Control Escolar.</small></div>',
 '<div class="field"><label for="genDueDate">Fecha de entrega</label><input id="genDueDate" type="date"></div><div class="field"><label for="genDeliveryPlace">Lugar de entrega</label><input id="genDeliveryPlace" placeholder="Ej. Plataforma / aula"></div>',
 '<div class="field"><label for="genLevel">Nivel / semestre</label><input id="genLevel" placeholder="Ej. Licenciatura, 4.º semestre"></div><div class="field"><label for="genDuration">Duración estimada</label><select id="genDuration"><option>60 minutos</option><option selected>90 minutos</option><option>2 horas</option><option>Una semana</option><option>Dos semanas</option></select></div>',
 '<div class="field"><label for="genProduct">Producto esperado</label><select id="genProduct"><option>Investigación técnica</option><option>Estudio de caso</option><option>Presentación y exposición</option><option>Mapa conceptual o comparativo</option><option>Proyecto aplicado</option><option>Reporte escrito</option></select></div><div class="field"><label for="genDifficulty">Complejidad</label><select id="genDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div>',
@@ -86,7 +86,7 @@ const featureMarkup = [
 '</div></section>',
 '<section id="exam" class="panel"><div class="card">',
 '<h1>Modo examen</h1><p class="sub">Genera exámenes por tema, crea versiones A y B con orden y opciones mezcladas, permite responderlos y califica automáticamente las preguntas objetivas.</p>',
-'<div class="fields"><div class="field"><label for="examCareer">Carrera INSUNTE · Torreón</label><select id="examCareer"><option value="">Selecciona carrera</option></select></div><div class="field"><label for="examSubject">Asignatura</label><input id="examSubject" placeholder="Ej. Metrología y normalización"></div>',
+'<div class="fields"><div class="field"><label for="examCareer">Carrera INSUNTE</label><select id="examCareer"><option value="">Selecciona carrera</option></select></div><div class="field"><label for="examSubject">Asignatura</label><input id="examSubject" placeholder="Ej. Metrología y normalización"></div>',
 '<div class="field"><label for="examTypeLabel">Examen tipo</label><input id="examTypeLabel" placeholder="Ej. Tercer parcial"></div><div class="field"><label for="examTeacher">Docente</label><input id="examTeacher" value="ING. JOSE ANGEL SIFUENTES MALTOS"></div>',
 '<div class="field"><label for="examTerm">Cuatrimestre</label><select id="examTerm"><option value="">Selecciona cuatrimestre</option><option value="1">1.º Cuatrimestre</option><option value="2">2.º Cuatrimestre</option><option value="3">3.º Cuatrimestre</option><option value="4">4.º Cuatrimestre</option><option value="5">5.º Cuatrimestre</option><option value="6">6.º Cuatrimestre</option><option value="7">7.º Cuatrimestre</option><option value="8">8.º Cuatrimestre</option><option value="9">9.º Cuatrimestre</option></select></div><div class="field"><label for="examGroup">Grupo</label><input id="examGroup" placeholder="Ej. IIS 4.º"></div><div class="field"><label for="examShift">Turno</label><select id="examShift"><option value="">Selecciona modalidad</option><option value="sabatino">Ejecutivo Sabatino</option><option value="dominical">Ejecutivo Dominical</option></select></div>',
 '<div class="field"><label for="examPeriod">Periodo</label><input id="examPeriod" placeholder="Ej. Septiembre - diciembre 2026"></div><div class="field"><label for="examDate">Fecha</label><input id="examDate" type="date"></div>',
@@ -130,9 +130,9 @@ nav.querySelectorAll('.tab[data-tab]').forEach(button => {
 });
 function bind(id,event,handler){const el=$f(id);if(el)el.addEventListener(event,handler);}
 
-const INSUNTE_TORREON_CAREERS_BY_SHIFT={
- sabatino:["Derecho","Administración de Empresas","Contaduría Pública","Negocios Internacionales","Psicología Humanista","Ingeniería Industrial y de Sistemas","Ingeniería Industrial en Manufactura"],
- dominical:["Derecho","Administración de Empresas","Contaduría Pública","Negocios Internacionales","Psicología Humanista","Ingeniería Industrial y de Sistemas","Ingeniería Industrial en Manufactura"]
+const INSUNTE_CAREERS_BY_SHIFT={
+ sabatino:["Administración de Empresas","Arquitectura","Ciencias de la Comunicación","Contaduría Pública","Criminología","Derecho","Ingeniería Industrial Administrador","Ingeniería Industrial en Manufactura","Ingeniería Industrial y de Sistemas","Negocios Internacionales","Psicología Humanista"],
+ dominical:["Administración de Empresas","Arquitectura","Ciencias de la Comunicación","Contaduría Pública","Criminología","Derecho","Ingeniería Industrial Administrador","Ingeniería Industrial en Manufactura","Ingeniería Industrial y de Sistemas","Negocios Internacionales","Psicología Humanista"]
 };
 const ACADEMIC_TERM_LABELS={"1":"1.º Cuatrimestre","2":"2.º Cuatrimestre","3":"3.º Cuatrimestre","4":"4.º Cuatrimestre","5":"5.º Cuatrimestre","6":"6.º Cuatrimestre","7":"7.º Cuatrimestre","8":"8.º Cuatrimestre","9":"9.º Cuatrimestre"};
 function normalizeAcademicText(value){
@@ -164,13 +164,13 @@ function setShiftFromText(id,value){
 function populateInsunteCareerSelect(careerId,shiftId){
  const select=$f(careerId);if(!select)return;
  const current=select.value,shift=$f(shiftId)?.value||"";
- const careers=shift?INSUNTE_TORREON_CAREERS_BY_SHIFT[shift]:INSUNTE_TORREON_CAREERS_BY_SHIFT.sabatino;
+ const careers=shift?INSUNTE_CAREERS_BY_SHIFT[shift]:INSUNTE_CAREERS_BY_SHIFT.sabatino;
  select.innerHTML='<option value="">Selecciona carrera</option>'+careers.map(name=>'<option value="'+escapeF(name)+'">'+escapeF(name)+'</option>').join("");
  if(careers.includes(current))select.value=current;
 }
 function setInsunteCareerFromText(id,value){
  const select=$f(id);if(!select||select.value||!value)return;
- const text=normalizeAcademicText(value),careers=INSUNTE_TORREON_CAREERS_BY_SHIFT.sabatino;
+ const text=normalizeAcademicText(value),careers=INSUNTE_CAREERS_BY_SHIFT.sabatino;
  let match=careers.find(name=>normalizeAcademicText(name)===text);
  if(!match){
   if(text.includes("manufactura"))match="Ingeniería Industrial en Manufactura";
