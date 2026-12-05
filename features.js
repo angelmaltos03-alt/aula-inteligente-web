@@ -18,7 +18,7 @@ function aulaGetCalibrationExamples(criterion){
 
 (function(){
 "use strict";
-const featureState = { similarity:[], exam:null, examVariant:"A", attempts:[], generated:null };
+const featureState = { similarity:[], exam:null, examVariant:"A", attempts:[], generated:null, uploadedSyllabi:{activity:null,exam:null} };
 const featureStop = new Set(("a al algo algunos ante antes como con contra cual cuando de del desde donde durante e el ella ellas ellos en entre era es esa esas ese eso esos esta estaba estaban estas este esto estos fue fueron ha hacia hasta hay la las le les lo los mas más me mi mis mucha muchas mucho muchos muy nada ni no nos o otra otras otro otros para pero poco por porque que quien se se sea segun sin sobre son su sus te tiene toda todas todo todos tras tu tus un una unas uno unos y ya actividad actividades alumno alumnos docente materia grupo entrega trabajo instituto universidad objetivo rubrica rúbrica evaluacion evaluación").split(/\s+/));
 const $f = id => document.getElementById(id);
 const escapeF = value => esc(value == null ? "" : String(value));
@@ -71,6 +71,7 @@ const featureMarkup = [
 '<h1>Generador de rúbricas / actividades NEMAX</h1><p class="sub">Genera el documento institucional completo que se entrega al alumno. En este formato, la rúbrica es la actividad: objetivo general y específico, habilidades, instrucciones, producto y criterios de evaluación sobre 50 puntos.</p>',
 '<div class="fields"><div class="field"><label for="genSubject">Asignatura</label><input id="genSubject" placeholder="Ej. Desarrollo Organizacional"></div><div class="field"><label for="genTopic">Temas / unidades de la actividad</label><textarea id="genTopic" rows="2" placeholder="Carga los temas del parcial aprobado o escribe los temas."></textarea></div>',
 '<div class="field"><label for="genPartial">Parcial de referencia</label><select id="genPartial"><option value="0">Temario completo</option><option value="1">Primer parcial · S1–S3</option><option value="2">Segundo parcial · S4–S7</option><option value="3">Tercer parcial · S8–S11</option></select></div><div class="field"><button type="button" class="secondary" id="loadGenSyllabus">Cargar temas aprobados del parcial</button><span class="muted" id="genSyllabusStatus"></span></div>',
+'<div class="field wide"><label for="genCourseSyllabusPdf">PDF del temario de clase (para esta actividad/rúbrica)</label><input id="genCourseSyllabusPdf" type="file" accept=".pdf,application/pdf"><button type="button" class="secondary" id="readGenCourseSyllabus">Leer PDF del temario</button><span class="muted" id="genCourseSyllabusStatus">Sube el programa de la asignatura, antología o temario en PDF. Se extraerán unidades, objetivos y actividades.</span><div id="genCourseSyllabusPreview"></div></div>',
 '<div class="field"><label for="genTeacher">Docente</label><input id="genTeacher" placeholder="Nombre del docente"></div><div class="field"><label for="genAcademy">Academia</label><input id="genAcademy" value="INGENIERÍA"></div>',
 '<div class="field"><label for="genCareer">Carrera</label><input id="genCareer" placeholder="Ej. Ingeniería en Sistemas"></div><div class="field"><label for="genTerm">Cuatrimestre</label><input id="genTerm" placeholder="Ej. 4.º"></div>',
 '<div class="field"><label for="genSection">Sección</label><input id="genSection" placeholder="Ej. A"></div><div class="field"><label for="genShift">Turno</label><input id="genShift" placeholder="Ej. Sabatino"></div>',
@@ -90,6 +91,7 @@ const featureMarkup = [
 '<div class="field"><label for="examTerm">Cuatrimestre</label><input id="examTerm" placeholder="Ej. Cuarto"></div><div class="field"><label for="examGroup">Grupo / turno</label><input id="examGroup" value="MIXTO"></div>',
 '<div class="field"><label for="examPeriod">Periodo</label><input id="examPeriod" placeholder="Ej. Septiembre - diciembre 2026"></div><div class="field"><label for="examDate">Fecha</label><input id="examDate" type="date"></div>',
 '<div class="field wide"><label for="examTopic">Temas del examen</label><textarea id="examTopic" rows="3" placeholder="Carga desde la dosificación aprobada o pega los temas."></textarea></div>',
+'<div class="field wide"><label for="examCourseSyllabusPdf">PDF del temario de clase (para este examen)</label><input id="examCourseSyllabusPdf" type="file" accept=".pdf,application/pdf"><button type="button" class="secondary" id="readExamCourseSyllabus">Leer PDF del temario</button><span class="muted" id="examCourseSyllabusStatus">Sube el programa de la asignatura para extraer temas, subtemas y objetivos del examen.</span><div id="examCourseSyllabusPreview"></div></div>',
 '<div class="field"><label for="examPartial">Parcial / unidad</label><select id="examPartial"><option value="0">Temario completo</option><option value="1">Primer parcial</option><option value="2">Segundo parcial</option><option value="3">Tercer parcial</option></select></div><div class="field"><label for="examOpportunityMode">Examen ordinario</label><select id="examOpportunityMode"><option value="both" selected>Generar primera y segunda oportunidad</option><option value="first">Solo primera oportunidad</option><option value="second">Solo segunda oportunidad</option></select></div>',
 '<div class="field wide"><button type="button" class="secondary" id="loadExamSyllabus">Cargar temas aprobados desde dosificación</button><span id="examSyllabusStatus" class="muted">También puedes escribir o pegar los temas.</span></div>',
 '<div class="field"><label for="examCount">Número de preguntas</label><select id="examCount"><option value="5">5</option><option value="8" selected>8</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></div><div class="field"><label for="examType">Tipo de reactivos</label><select id="examType"><option value="multiple">Opción múltiple</option><option value="truefalse">Verdadero / falso</option><option value="mixed" selected>Mixto</option></select></div>',
@@ -141,6 +143,131 @@ function loadSyllabusIntoField(fieldId,partialId,statusId){
 
 bind("loadGenSyllabus","click",()=>loadSyllabusIntoField("genTopic","genPartial","genSyllabusStatus"));
 bind("loadExamSyllabus","click",()=>loadSyllabusIntoField("examTopic","examPartial","examSyllabusStatus"));
+
+const COURSE_SYLLABUS_SYSTEM="Eres un lector académico experto de programas de asignatura universitarios. Extrae únicamente información que aparezca en el documento. Conserva la numeración, títulos, temas y subtemas originales. Identifica denominación de la asignatura, clave, cuatrimestre/semestre, fines de aprendizaje, temas y subtemas, actividades bajo conducción académica, actividades independientes y criterios de evaluación con sus porcentajes tal como aparecen. No inventes información ausente. Para cada tema/subtema incluye un fragmento textual breve de origen. Además propone, solo como recomendación docente y sin afirmar que el documento lo establece, un parcial sugerido del 1 al 3 para cada tema, procurando una distribución razonable. Devuelve únicamente JSON válido.";
+async function readCourseSyllabusPdf(file){
+ if(!file)throw new Error("Selecciona el PDF del temario.");
+ if((file.name.split(".").pop()||"").toLowerCase()!=="pdf"&&file.type!=="application/pdf")throw new Error("Este cargador acepta PDF. Convierte el archivo a PDF antes de subirlo.");
+ const extracted=await extractTextInBrowser(file);
+ if(String(extracted||"").trim().length<50)throw new Error("El PDF no contiene suficiente texto legible. Revisa el escaneo o su calidad.");
+ const source=String(extracted).trim();
+ const excerpt=source.length>20000?source.slice(0,12000)+"\n\n[Fragmento intermedio omitido]\n\n"+source.slice(-7000):source;
+ const payload={
+  task:"Extrae la estructura académica del temario adjunto. No alteres títulos, numeración, secuencia ni porcentajes. Devuelve por separado los datos identificativos, fines de aprendizaje, unidades con temas/subtemas, actividades académicas dirigidas, actividades independientes y criterios de evaluación del programa. Para facilitar su uso, recomienda una distribución tentativa entre tres parciales (P1, P2 y P3) para cada tema; la recomendación debe distinguirse claramente de la estructura original.",
+  source_file:file.name,source_text:excerpt,
+  output_schema:{
+   subject:"",course_code:"",academic_level:"",term:"",learning_purpose:"",
+   units:[{number:"1",title:"",topics:[{title:"1.1 Fundamentos",description:"",source_evidence:"",suggested_partial:1}]}],
+   guided_activities:[""],independent_activities:[""],
+   course_assessment_criteria:[{name:"",weight_percent:null,source_evidence:""}],
+   notes:[""]
+  }
+ };
+ const parsed=await requestLocalLLMJson(payload,1900,COURSE_SYLLABUS_SYSTEM);
+ const units=asArray(parsed.units).map((unit,index)=>{
+  const unitTitle=String(unit.title||"Unidad "+(index+1));
+  const topics=asArray(unit.topics).map(topic=>({
+   title:String(topic.title||"").trim(),description:String(topic.description||""),
+   sourceEvidence:String(topic.source_evidence||topic.sourceEvidence||"").trim(),
+   suggestedPartial:Math.max(1,Math.min(3,Number(topic.suggested_partial)||Math.min(3,index+1))),
+   selected:true,unitTitle,unitNumber:String(unit.number||index+1)
+  })).filter(topic=>topic.title);
+  return {number:String(unit.number||index+1),title:unitTitle,topics};
+ }).filter(unit=>unit.topics.length);
+ const flatTopics=units.flatMap(unit=>unit.topics);
+ if(!flatTopics.length)throw new Error("No se identificaron unidades o temas. Comprueba que el PDF sea el programa/temario de la asignatura.");
+ return {
+  fileName:file.name,sourceText:source,sourceExcerpt:excerpt,
+  subject:String(parsed.subject||""),courseCode:String(parsed.course_code||""),
+  academicLevel:String(parsed.academic_level||""),term:String(parsed.term||""),
+  learningPurpose:String(parsed.learning_purpose||""),
+  units,guidedActivities:asArray(parsed.guided_activities).map(String),
+  independentActivities:asArray(parsed.independent_activities).map(String),
+  courseAssessmentCriteria:asArray(parsed.course_assessment_criteria),
+  notes:asArray(parsed.notes).map(String)
+ };
+}
+function renderCourseSyllabusPdfPreview(slot){
+ const syllabus=featureState.uploadedSyllabi[slot];
+ const prefix=slot==="activity"?"gen":"exam";
+ const target=$f(prefix+"CourseSyllabusPreview");
+ if(!target)return;
+ if(!syllabus){target.innerHTML="";return;}
+ const topics=syllabus.units.flatMap(unit=>unit.topics);
+ const evaluation=syllabus.courseAssessmentCriteria.length
+  ?'<div class="feature-card"><b>Criterios de evaluación que aparecen en el programa</b><ul>'+syllabus.courseAssessmentCriteria.map(item=>'<li>'+escapeF(item.name||"Criterio")+(item.weight_percent!==null&&item.weight_percent!==undefined?" · "+escapeF(item.weight_percent)+"%":"")+'</li>').join("")+'</ul><small class="muted">Estos porcentajes se muestran como referencia del PDF. No sustituyen las ponderaciones institucionales de AULA (50/20/30).</small></div>'
+  :"";
+ target.innerHTML='<div class="feature-card"><div class="row"><div class="grow"><b>'+escapeF(syllabus.subject||"Temario leído")+'</b><div class="muted">'+escapeF(syllabus.fileName)+' · '+escapeF(syllabus.courseCode)+' · '+escapeF(syllabus.term||syllabus.academicLevel)+'</div></div><span class="pill">'+topics.length+' temas</span></div>'+
+  (syllabus.learningPurpose?'<p><b>Fines de aprendizaje:</b> '+escapeF(syllabus.learningPurpose)+'</p>':"")+
+  '<p><b>Selecciona los temas que quieres utilizar</b></p>'+
+  syllabus.units.map(unit=>'<div class="feature-card"><b>'+escapeF(unit.number)+'. '+escapeF(unit.title)+'</b>'+
+    unit.topics.map((topic,index)=>'<label class="course-topic-choice"><input type="checkbox" data-course-syllabus="'+slot+'" data-course-index="'+topics.indexOf(topic)+'" '+(topic.selected?"checked":"")+'> <span><b>'+escapeF(topic.title)+'</b>'+(topic.description?'<small class="muted">'+escapeF(topic.description)+'</small>':"")+'<small class="muted">Parcial sugerido: '+["","Primero","Segundo","Tercero"][topic.suggestedPartial]+'</small>'+(topic.sourceEvidence?'<details><summary>Fragmento del PDF</summary><div class="feature-quote">'+escapeF(topic.sourceEvidence)+'</div></details>':"")+'</span></label>').join("")+
+   '</div>').join("")+
+  (syllabus.guidedActivities.length?'<details><summary>Actividades bajo conducción académica ('+syllabus.guidedActivities.length+')</summary><ul>'+syllabus.guidedActivities.map(x=>'<li>'+escapeF(x)+'</li>').join("")+'</ul></details>':"")+
+  (syllabus.independentActivities.length?'<details><summary>Actividades independientes ('+syllabus.independentActivities.length+')</summary><ul>'+syllabus.independentActivities.map(x=>'<li>'+escapeF(x)+'</li>').join("")+'</ul></details>':"")+
+  evaluation+
+  '<button type="button" class="secondary" data-use-course-syllabus="'+slot+'">Usar temas seleccionados en '+(slot==="activity"?"la rúbrica":"el examen")+'</button></div>';
+ target.querySelectorAll("[data-course-syllabus]").forEach(input=>input.addEventListener("change",()=>{
+  const index=Number(input.dataset.courseIndex),topic=topics[index];if(topic)topic.selected=input.checked;
+ }));
+ target.querySelector("[data-use-course-syllabus]")?.addEventListener("click",()=>applyCourseSyllabusToForm(slot));
+}
+function selectedCourseSyllabus(slot,partial=0){
+ const syllabus=featureState.uploadedSyllabi[slot];
+ if(!syllabus)return [];
+ return syllabus.units.flatMap(unit=>unit.topics).filter(topic=>topic.selected&&(Number(partial)===0||topic.suggestedPartial===Number(partial)));
+}
+function courseSyllabusContext(slot,partial=0){
+ const syllabus=featureState.uploadedSyllabi[slot];
+ if(!syllabus)return null;
+ const topics=selectedCourseSyllabus(slot,partial);
+ return {
+  source_file:syllabus.fileName,subject:syllabus.subject,course_code:syllabus.courseCode,
+  academic_level:syllabus.academicLevel,term:syllabus.term,
+  learning_purpose:syllabus.learningPurpose,
+  selected_topics:topics.map(topic=>({unit:topic.unitTitle,unit_number:topic.unitNumber,title:topic.title,description:topic.description,source_evidence:topic.sourceEvidence})),
+  guided_activities:syllabus.guidedActivities,
+  independent_activities:syllabus.independentActivities,
+  course_assessment_criteria:syllabus.courseAssessmentCriteria,
+  source_excerpt:syllabus.sourceExcerpt
+ };
+}
+function applyCourseSyllabusToForm(slot){
+ const syllabus=featureState.uploadedSyllabi[slot];
+ const prefix=slot==="activity"?"gen":"exam";
+ const partial=Number($f(prefix+"Partial")?.value||0);
+ const topics=selectedCourseSyllabus(slot,partial);
+ if(!topics.length)return alert("Selecciona por lo menos un tema. Si elegiste un parcial, verifica que tenga temas marcados para ese parcial.");
+ const topicText=topics.map(topic=>topic.unitNumber+". "+topic.unitTitle+" — "+topic.title+(topic.description?": "+topic.description:"")).join("\n");
+ $f(prefix+"Topic").value=topicText;
+ if(!$f(prefix+"Subject").value.trim()&&syllabus.subject)$f(prefix+"Subject").value=syllabus.subject;
+ if(slot==="activity"){
+  if(!$f("genLevel").value.trim()&&syllabus.academicLevel)$f("genLevel").value=syllabus.academicLevel;
+  if(!$f("genLearning").value.trim()&&syllabus.learningPurpose)$f("genLearning").value=syllabus.learningPurpose;
+ }else{
+  if(!$f("examTerm").value.trim()&&syllabus.term)$f("examTerm").value=syllabus.term;
+ }
+ $f(prefix+"CourseSyllabusStatus").textContent=topics.length+" temas incorporados desde "+syllabus.fileName+".";
+}
+async function handleCourseSyllabusPdf(slot){
+ const prefix=slot==="activity"?"gen":"exam";
+ const file=$f(prefix+"CourseSyllabusPdf").files?.[0];
+ const button=$f(slot==="activity"?"readGenCourseSyllabus":"readExamCourseSyllabus");
+ const status=$f(prefix+"CourseSyllabusStatus");
+ if(!file)return alert("Selecciona el PDF del temario.");
+ button.disabled=true;status.textContent="Leyendo PDF y extrayendo unidades, objetivos y temas...";
+ try{
+  const syllabus=await readCourseSyllabusPdf(file);
+  featureState.uploadedSyllabi[slot]=syllabus;
+  renderCourseSyllabusPdfPreview(slot);
+  status.textContent="Temario leído. Revisa y desmarca los temas que no quieras utilizar.";
+ }catch(error){
+  status.textContent="No se pudo leer el temario: "+error.message;
+ }finally{button.disabled=false;}
+}
+bind("readGenCourseSyllabus","click",()=>handleCourseSyllabusPdf("activity"));
+bind("readExamCourseSyllabus","click",()=>handleCourseSyllabusPdf("exam"));
+
 function currentPartialResult(student){return resultForStudent(student);}
 function getFileStudentName(item){return activeFeatureStudents().find(student=>student.id===item.studentId)?.name || item.file?.name || "Alumno sin identificar";}
 function getEvidenceFiles(){
@@ -373,8 +500,10 @@ bind("generateActivity","click",async()=>{
   const subject=$f("genSubject").value.trim();
   const selectedPartial=Number($f("genPartial")?.value||0);
   const selectedSyllabusTopics=syllabusTopicsFor(selectedPartial);
+  const uploadedCourseSyllabus=courseSyllabusContext("activity",selectedPartial);
+  const uploadedCourseTopics=uploadedCourseSyllabus?.selected_topics||[];
   const typedTopics=$f("genTopic").value.trim();
-  const topic=typedTopics||selectedSyllabusTopics.map(item=>item.title).join("\n");
+  const topic=typedTopics||uploadedCourseTopics.map(item=>item.unit_number+". "+item.unit+" — "+item.title).join("\n")||selectedSyllabusTopics.map(item=>item.title).join("\n");
   if(!subject||!topic)return alert("Escribe la materia y selecciona temas desde el temario aprobado o introdúcelos manualmente.");
   const button=$f("generateActivity");button.disabled=true;$f("generatorStatus").textContent="Diseñando actividad y rúbrica...";
   $f("generatedActivityPreview").innerHTML="";
@@ -383,7 +512,8 @@ bind("generateActivity","click",async()=>{
       subject,topic,student_level:$f("genLevel").value.trim()||"Licenciatura",
       selected_partial:selectedPartial,
       selected_syllabus_topics:selectedSyllabusTopics,
-      syllabus_source_excerpt:window.AULA_SYLLABUS?.getSourceExcerpt()||"",
+      uploaded_course_syllabus:uploadedCourseSyllabus,
+      syllabus_source_excerpt:uploadedCourseSyllabus?.source_excerpt||window.AULA_SYLLABUS?.getSourceExcerpt()||"",
       institution:"Instituto Universitario del Norte",template:"RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX",
       metadata:{teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",career:$f("genCareer").value.trim(),term:$f("genTerm").value.trim(),section:$f("genSection").value.trim(),shift:$f("genShift").value.trim(),due_date:$f("genDueDate").value,delivery_place:$f("genDeliveryPlace").value.trim()},
       duration:$f("genDuration").value,preferred_product:$f("genProduct").value,
@@ -411,7 +541,7 @@ bind("generateActivity","click",async()=>{
     response.skills=response.skills||$f("genSkills").value.trim();
     response.product=response.product||$f("genProduct").value;
     response.steps=asArray(response.steps);response.requirements=asArray(response.requirements);response.materials=asArray(response.materials);
-    response.syllabusTopics=selectedSyllabusTopics.map(item=>item.title);
+    response.syllabusTopics=[...uploadedCourseTopics.map(item=>item.title),...selectedSyllabusTopics.map(item=>item.title)];
     response.sourceText="INSTITUTO UNIVERSITARIO DEL NORTE\nRÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX\n\nTEMAS DEL TEMARIO APROBADO\n"+(response.syllabusTopics.join("\n")||topic)+"\n\nNOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nOBJETIVO ESPECÍFICO\n"+response.objectiveSpecific+"\n\nHABILIDADES A DESARROLLAR\n"+response.skills+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\nNo. | Concepto | Criterios | Valor | Obtiene\n"+criteria.map((c,index)=>(index+1)+" | "+c.criterion+" | "+c.description+" | "+c.points+" | ").join("\n")+"\n\nOBSERVACIONES INDICADAS POR EL ASESOR\n";
     featureState.generated=response;renderGeneratedActivityPreview(response);
     $f("generatorStatus").textContent="Actividad lista. La rúbrica suma 50 puntos.";
@@ -500,8 +630,10 @@ bind("generateExam","click",async()=>{
   const subject=$f("examSubject").value.trim();
   const selectedPartial=Number($f("examPartial")?.value||0);
   const selectedSyllabusTopics=syllabusTopicsFor(selectedPartial);
+  const uploadedCourseSyllabus=courseSyllabusContext("exam",selectedPartial);
+  const uploadedCourseTopics=uploadedCourseSyllabus?.selected_topics||[];
   const typedTopics=$f("examTopic").value.trim();
-  const topic=typedTopics||selectedSyllabusTopics.map(item=>item.title).join("\n");
+  const topic=typedTopics||uploadedCourseTopics.map(item=>item.unit_number+". "+item.unit+" — "+item.title).join("\n")||selectedSyllabusTopics.map(item=>item.title).join("\n");
   if(!subject||!topic)return alert("Escribe los temas o cárgalos desde la dosificación aprobada.");
   const button=$f("generateExam");button.disabled=true;
   $f("examStatus").textContent="Generando examen ordinario y verificando reactivos...";
@@ -512,7 +644,8 @@ bind("generateExam","click",async()=>{
     const opportunityNames=mode==="both"?["first","second"]:[mode];
     const shared={
       subject,topics:topic,selected_syllabus_topics:selectedSyllabusTopics,
-      syllabus_source_excerpt:window.AULA_SYLLABUS?.getSourceExcerpt()||"",
+      uploaded_course_syllabus:uploadedCourseSyllabus,
+      syllabus_source_excerpt:uploadedCourseSyllabus?.source_excerpt||window.AULA_SYLLABUS?.getSourceExcerpt()||"",
       difficulty:$f("examDifficulty").value,question_count:count,
       question_type:requestedType==="multiple"?"Solo opción múltiple":requestedType==="truefalse"?"Solo verdadero/falso":"Mezcla equilibrada de opción múltiple y verdadero/falso",
       rules:["Cubre los temas seleccionados de manera equilibrada.","Cada reactivo debe tener una sola respuesta correcta sustentada en los temas proporcionados.","Los distractores deben ser plausibles.","No incluyas preguntas de opinión ni respuestas abiertas.","No introduzcas temas ajenos al temario seleccionado.","Mantén el nivel universitario."],
