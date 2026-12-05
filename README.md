@@ -236,6 +236,13 @@ Esto inicia el servidor definido en `server.js`. La ruta pública de GitHub Page
 
 ## 12. Historial de mejoras
 
+### 5 de diciembre de 2026 — Carga directa del PDF del temario en Rúbrica y Examen
+- Se confirmó el cargador independiente de PDF dentro del Generador de actividades/rúbricas NEMAX y del Modo examen.
+- Se corrigió el manejador asíncrono de lectura del PDF para que la extracción y el análisis del temario puedan completarse sin error de sintaxis.
+- Después de leer el PDF, el docente puede seleccionar unidades y temas, revisar fragmentos de origen y pasar los temas elegidos directamente a la rúbrica o al examen.
+- La generación recibe el texto fuente y los temas seleccionados como contexto para evitar incorporar contenidos ajenos al programa.
+- Los porcentajes que aparezcan en el temario se muestran como referencia y no sustituyen las ponderaciones institucionales 50/20/30.
+
 ### 30 de noviembre de 2026 — Adaptación multiplataforma y PWA
 - Se reorganizó la navegación para que en teléfonos utilice un menú vertical desplegable.
 - Se mejoraron los puntos de quiebre para computadora, tablet y teléfono.
