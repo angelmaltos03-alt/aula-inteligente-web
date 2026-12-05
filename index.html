@@ -684,11 +684,45 @@ function loadBrowserLibrary(globalName,url){
  browserLibraryPromises[globalName]=new Promise((resolve,reject)=>{
   const script=document.createElement("script");
   script.src=url;script.async=true;
-  script.onload=()=>window[globalName]?resolve(window[globalName]):reject(new Error("La biblioteca "+globalName+" no quedó disponible."));
-  script.onerror=()=>{delete browserLibraryPromises[globalName];reject(new Error("No pude cargar "+globalName+" desde la biblioteca pública."));};
+  const fail=message=>{delete browserLibraryPromises[globalName];script.remove();reject(new Error(message));};
+  const timer=setTimeout(()=>fail("Tiempo de espera agotado al cargar "+globalName+"."),25000);
+  script.onload=()=>{
+   clearTimeout(timer);
+   if(window[globalName])resolve(window[globalName]);
+   else fail("La biblioteca "+globalName+" se descargó, pero no expuso su API global.");
+  };
+  script.onerror=()=>{clearTimeout(timer);fail("No pude cargar "+globalName+" desde "+url+". Comprueba la conexión o el bloqueador de contenido.");};
   document.head.appendChild(script);
  });
  return browserLibraryPromises[globalName];
+}
+async function loadBrowserLibraryFallback(globalName,sources){
+ if(window[globalName])return {library:window[globalName],workerSrc:sources[0]?.workerSrc||""};
+ const failures=[];
+ for(const source of sources){
+  try{
+   const library=await new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src=source.scriptUrl;script.async=true;
+    let settled=false;
+    const finish=(error,value)=>{
+     if(settled)return;settled=true;clearTimeout(timer);
+     if(error){script.remove();reject(error);}else resolve(value);
+    };
+    const timer=setTimeout(()=>finish(new Error("Tiempo de espera agotado.")),25000);
+    script.onload=()=>{
+     if(window[globalName])finish(null,window[globalName]);
+     else finish(new Error("El archivo se descargó, pero no expuso "+globalName+"."));
+    };
+    script.onerror=()=>finish(new Error("El CDN no respondió o bloqueó el archivo."));
+    document.head.appendChild(script);
+   });
+   return {library,workerSrc:source.workerSrc};
+  }catch(error){
+   failures.push(source.scriptUrl+" → "+(error?.message||String(error)));
+  }
+ }
+ throw new Error("No se pudo cargar PDF.js desde los servidores disponibles. "+failures.join(" | "));
 }
 async function browserZip(){
  return loadBrowserLibrary("JSZip","https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js");
@@ -717,7 +751,7 @@ async function recognizeBrowserImage(source,extension=""){
  const result=await worker.recognize(source);
  return String(result.data?.text||"").trim();
 }
-async function extractTextInBrowser(file){
+async function extractTextInBrowser(file,onProgress=null){
  if(!file)throw new Error("No se seleccionó ningún archivo.");
  if(file.size>20*1024*1024)throw new Error("El archivo supera el límite de 20 MB.");
  const ext=(file.name.split(".").pop()||"").toLowerCase();
@@ -761,30 +795,74 @@ async function extractTextInBrowser(file){
   return text;
  }
  if(ext==="pdf"){
-  const pdfjs=await loadBrowserLibrary("pdfjsLib","https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
-  pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
-  const pages=[];let totalChars=0;
-  for(let n=1;n<=Math.min(pdf.numPages,30);n++){
-   const page=await pdf.getPage(n);
-   const content=await page.getTextContent();
-   const pageText=content.items.map(x=>x.str||"").join(" ").trim();
-   if(pageText){pages.push("PÁGINA "+n+"\n"+pageText);totalChars+=pageText.length;}
+  const report=message=>{if(typeof onProgress==="function")onProgress(message);};
+  report("1/3 · Revisando el archivo PDF...");
+  const fileBytes=new Uint8Array(await file.arrayBuffer());
+  const header=new TextDecoder("latin1").decode(fileBytes.slice(0,1024));
+  if(!header.includes("%PDF-"))throw new Error("El archivo no tiene la firma interna de un PDF válido. Vuelve a exportarlo desde Word o desde el sistema que lo generó.");
+  report("2/3 · Cargando el lector PDF.js...");
+  const loaded=await loadBrowserLibraryFallback("pdfjsLib",[
+   {scriptUrl:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",workerSrc:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"},
+   {scriptUrl:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",workerSrc:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"},
+   {scriptUrl:"https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js",workerSrc:"https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js"}
+  ]);
+  const pdfjs=loaded.library;
+  if(!pdfjs?.getDocument||!pdfjs?.GlobalWorkerOptions)throw new Error("PDF.js se cargó, pero la versión recibida no contiene getDocument o GlobalWorkerOptions.");
+  let pdf=null,lastOpenError=null;
+  const workers=[loaded.workerSrc,
+   "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
+   "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"
+  ].filter((value,index,list)=>value&&list.indexOf(value)===index);
+  for(const workerSrc of workers){
+   try{
+    pdfjs.GlobalWorkerOptions.workerSrc=workerSrc;
+    pdf=await pdfjs.getDocument({data:fileBytes,isEvalSupported:false,useWorkerFetch:false}).promise;
+    break;
+   }catch(error){
+    lastOpenError=error;
+    if(error?.name==="PasswordException")throw new Error("El PDF está protegido con contraseña. Guarda una copia sin protección para poder analizarlo.");
+   }
   }
-  if(totalChars>=30)return pages.join("\n\n");
-  const worker=await browserOcr(),ocrPages=[];
-  for(let n=1;n<=Math.min(pdf.numPages,15);n++){
-   const page=await pdf.getPage(n),viewport=page.getViewport({scale:1.6});
-   const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-   await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
-   const result=await worker.recognize(canvas);
-   if(result.data?.text?.trim())ocrPages.push("PÁGINA "+n+"\n"+result.data.text.trim());
-   page.cleanup();
+  if(!pdf)throw new Error("PDF.js no pudo abrir el archivo. "+(lastOpenError?.message||lastOpenError?.name||String(lastOpenError||"Error desconocido")));
+  try{
+   const pages=[];let totalChars=0;
+   const pageLimit=Math.min(pdf.numPages,60);
+   for(let n=1;n<=pageLimit;n++){
+    report("2/3 · Extrayendo texto del PDF: página "+n+" de "+pageLimit+"...");
+    const page=await pdf.getPage(n);
+    try{
+     const content=await page.getTextContent();
+     const pageText=content.items.map(item=>item.str||"").join(" ").replace(/\s+/g," ").trim();
+     if(pageText){pages.push("PÁGINA "+n+"\n"+pageText);totalChars+=pageText.length;}
+    }finally{page.cleanup();}
+   }
+   if(totalChars>=30){
+    const suffix=pdf.numPages>pageLimit?"\n\n[El PDF tiene "+pdf.numPages+" páginas; se procesaron las primeras "+pageLimit+".]":"";
+    return pages.join("\n\n")+suffix;
+   }
+   report("3/3 · El PDF no tiene texto seleccionable. Activando OCR en español e inglés...");
+   let worker;
+   try{worker=await browserOcr();}
+   catch(error){throw new Error("El PDF se abrió, pero no se pudo cargar OCR. Comprueba la conexión y vuelve a intentarlo. "+(error?.message||String(error)));}
+   const ocrPages=[],ocrLimit=Math.min(pdf.numPages,20);
+   for(let n=1;n<=ocrLimit;n++){
+    report("3/3 · Reconociendo texto con OCR: página "+n+" de "+ocrLimit+"...");
+    const page=await pdf.getPage(n),viewport=page.getViewport({scale:1.8});
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+    try{
+     const context=canvas.getContext("2d",{willReadFrequently:true});
+     await page.render({canvasContext:context,viewport}).promise;
+     const result=await worker.recognize(canvas);
+     if(result.data?.text?.trim())ocrPages.push("PÁGINA "+n+"\n"+result.data.text.trim());
+    }finally{page.cleanup();canvas.width=0;canvas.height=0;}
+   }
+   const ocrText=ocrPages.join("\n\n").trim();
+   if(ocrText.length<10)throw new Error("El PDF se abrió, pero OCR no reconoció texto suficiente. Intenta exportarlo con mayor resolución o usa un PDF con texto seleccionable.");
+   return ocrText;
+  }finally{
+   if(pdf){try{await pdf.destroy();}catch(error){console.warn("PDF.js cleanup:",error);}}
   }
-  await pdf.destroy();
-  const ocrText=ocrPages.join("\n\n").trim();
-  if(ocrText.length<10)throw new Error("El PDF no contiene texto reconocible. Comprueba la calidad del escaneo.");
-  return ocrText;
  }
  if(["png","jpg","jpeg","webp","bmp","tif","tiff"].includes(ext)){
   const text=await recognizeBrowserImage(["tif","tiff"].includes(ext)?await file.arrayBuffer():file,ext);
