@@ -2576,7 +2576,7 @@ async function prepareLocalLLM(){
   return engine;
  })().catch(error=>{
   localLLMEngine=null;localLLMModelId="";
-  setLocalModelStatus(error.message,0,true);
+  setLocalModelStatus(describeLocalLLMError(error),0,true);
   throw error;
  }).finally(()=>{localLLMLoadPromise=null;});
  return localLLMLoadPromise;
@@ -2585,7 +2585,7 @@ $("loadLocalLLM").onclick=async()=>{
  const button=$("loadLocalLLM");
  button.disabled=true;button.textContent="Preparando...";
  try{await prepareLocalLLM();button.textContent="Modelo preparado";}
- catch(error){button.textContent="Intentar de nuevo";alert("No se pudo preparar la IA local: "+error.message);}
+ catch(error){button.textContent="Intentar de nuevo";alert("No se pudo preparar la IA local: "+describeLocalLLMError(error));}
  finally{button.disabled=false;}
 };
 function parseLocalJson(raw){
@@ -2653,6 +2653,29 @@ function auditCitationIntegrity(documentText,activityContext={}){
   interpretation:issues.length?"Revisión de citación pendiente. La ausencia de bibliografía o de citas no demuestra por sí sola plagio.":"No se detectó una inconsistencia básica entre citas y bibliografía; esto no certifica la calidad ni la veracidad de las fuentes."
  };
 }
+function describeLocalLLMError(error){
+ if(error===null||error===undefined)return "El motor local devolvió una excepción vacía o indefinida, sin mensaje.";
+ if(typeof error==="string")return error.trim()||"El motor local devolvió un error vacío.";
+ if(error instanceof Error&&String(error.message||"").trim())return String(error.message).trim();
+ if(typeof error==="object"){
+  for(const key of ["message","reason","errMsg","statusText","detail","error"]){
+   const value=error[key];
+   if(typeof value==="string"&&value.trim())return value.trim();
+   if(value instanceof Error&&value.message)return value.message;
+  }
+  if(error.cause&&error.cause!==error){
+   const cause=describeLocalLLMError(error.cause);
+   if(cause&&!/excepción vacía|error vacío/.test(cause))return cause;
+  }
+  try{
+   const serialized=JSON.stringify(error);
+   if(serialized&&serialized!=="{}")return serialized.slice(0,1200);
+  }catch(_){}
+  const keys=Object.keys(error);
+  return "Excepción sin mensaje"+(error.name?" ("+String(error.name)+")":"")+(keys.length?"; propiedades disponibles: "+keys.slice(0,8).join(", "):"")+".";
+ }
+ try{return String(error);}catch(_){return "Error local no identificable.";}
+}
 async function requestLocalLLMJson(userPayload,maxTokens=1000,systemPrompt=null){
  if(!localLLMEngine)throw new Error("Primero prepara el modelo de IA local en el Panel docente.");
  const messages=[
@@ -2664,14 +2687,27 @@ async function requestLocalLLMJson(userPayload,maxTokens=1000,systemPrompt=null)
  try{
   response=await localLLMEngine.chat.completions.create({...request,response_format:{type:"json_object"}});
  }catch(error){
-  const message=error instanceof Error&&error.message?error.message:(typeof error==="string"&&error.trim()?error:(()=>{try{return JSON.stringify(error)||"Error interno sin mensaje.";}catch(_){return "Error interno sin mensaje.";}})());
-  if(!/GrammarMatcherInitError|grammar matcher|Cannot pass non-string|response format/i.test(message))throw error;
+  const message=describeLocalLLMError(error);
+  if(!/GrammarMatcherInitError|grammar matcher|Cannot pass non-string|response format/i.test(message)){
+   throw new Error("Falló la inferencia con Qwen local: "+message);
+  }
   console.warn("El motor local no pudo inicializar el modo JSON restringido. Se reintenta solicitando JSON en el prompt.",error);
-  response=await localLLMEngine.chat.completions.create(request);
+  try{
+   response=await localLLMEngine.chat.completions.create(request);
+  }catch(retryError){
+   throw new Error("Qwen tampoco pudo completar el reintento sin formato JSON restringido: "+describeLocalLLMError(retryError));
+  }
  }
- const raw=response?.choices?.[0]?.message?.content;
- if(!raw)throw new Error("El modelo local devolvió una respuesta vacía.");
- return parseLocalJson(raw);
+ const choice=response?.choices?.[0];
+ if(!choice)throw new Error("WebLLM no devolvió una respuesta con choices. Revisa que el modelo local siga preparado.");
+ if(choice.finish_reason==="length")throw new Error("Qwen alcanzó el límite de tokens y cortó la actividad antes de terminar. Reduce el número de temas o vuelve a generar.");
+ const raw=choice.message?.content;
+ if(!raw)throw new Error("El modelo local devolvió una respuesta vacía. Intenta nuevamente; si se repite, vuelve a preparar Qwen.");
+ try{
+  return parseLocalJson(raw);
+ }catch(parseError){
+  throw new Error("Qwen respondió, pero el contenido JSON llegó incompleto o no válido: "+describeLocalLLMError(parseError));
+ }
 }
 async function evaluateRubricWithLocalLLM({text,rubric,gradingMode,activityContext}){
  const chunks=splitEvidenceChunks(text);
