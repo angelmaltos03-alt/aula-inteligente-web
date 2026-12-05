@@ -892,11 +892,11 @@ function renderExam(){
   $f("examAttemptResult").innerHTML="";
 }
 
-function compactExamTopicText(value,maxChars=3600){
+function compactExamTopicText(value,maxChars=1800){
  const lines=String(value||"").split(/\r?\n|[;•]+/).map(line=>line.trim()).filter(Boolean);
  const unique=[...new Set(lines)];
  const kept=[];let used=0;
- for(const line of unique.slice(0,48)){
+ for(const line of unique.slice(0,24)){
   const clean=line.slice(0,90);
   if(used+clean.length+1>maxChars)break;
   kept.push(clean);used+=clean.length+1;
@@ -910,14 +910,14 @@ function compactExamSyllabusContext(syllabus){
   course_code:String(syllabus.course_code||"").slice(0,40),
   academic_level:String(syllabus.academic_level||"").slice(0,80),
   term:String(syllabus.term||"").slice(0,60),
-  learning_purpose:String(syllabus.learning_purpose||"").slice(0,650)
+  learning_purpose:String(syllabus.learning_purpose||"").slice(0,350)
  };
 }
 function examOutputTokenBudget(payload,questionCount){
  const promptChars=JSON.stringify(payload).length+FEATURE_EXAM_SYSTEM.length+160;
- const estimatedPromptTokens=Math.ceil(promptChars/2.6);
- const availableTokens=4096-estimatedPromptTokens-180;
- const desiredTokens=Math.min(2500,700+questionCount*95);
+ const estimatedPromptTokens=Math.ceil(promptChars/2);
+ const availableTokens=4096-estimatedPromptTokens-256;
+ const desiredTokens=Math.min(2200,550+questionCount*80);
  if(availableTokens<650){
   throw new Error("El temario sigue siendo demasiado extenso para la ventana de Qwen. Reduce o selecciona menos temas, o baja el número de preguntas.");
  }
