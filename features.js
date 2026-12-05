@@ -219,14 +219,16 @@ function syllabusReadError(error){
  }
  return "Error interno sin mensaje. Comprueba si el PDF está protegido, dañado o vacío; intenta volver a exportarlo como PDF.";
 }
-async function readCourseSyllabusPdf(file){
+async function readCourseSyllabusPdf(file,onProgress=null){
  if(!file)throw new Error("Selecciona el PDF del temario.");
  if((file.name.split(".").pop()||"").toLowerCase()!=="pdf"&&file.type!=="application/pdf")throw new Error("Este cargador acepta PDF. Convierte el archivo a PDF antes de subirlo.");
  let extracted;
- try{extracted=await extractTextInBrowser(file);}
+ try{extracted=await extractTextInBrowser(file,onProgress);}
  catch(error){throw new Error("Falló la extracción del PDF: "+syllabusReadError(error));}
  if(String(extracted||"").trim().length<50)throw new Error("El PDF se abrió, pero no contiene suficiente texto legible. Si es un escaneo, revisa su nitidez; también puedes volver a exportarlo como PDF con texto seleccionable.");
  const source=String(extracted).trim();
+ if(!localModelReady())throw new Error("El PDF sí se pudo abrir y extraer, pero falta preparar Qwen3.5 para identificar unidades, objetivos y habilidades. Abre Panel docente, pulsa «Descargar y preparar modelo» y vuelve a leer el PDF.");
+ if(typeof onProgress==="function")onProgress("3/3 · Texto extraído. Qwen3.5 está identificando unidades, objetivos y actividades...");
  const excerpt=source.length>20000?source.slice(0,12000)+"\n\n[Fragmento intermedio omitido]\n\n"+source.slice(-7000):source;
  const payload={
   task:"Extrae la estructura académica del temario adjunto. No alteres títulos, numeración, secuencia ni porcentajes. Identifica carrera, cuatrimestre, sección, turno, nivel/semestre y fecha o lugar de entrega SOLO si aparecen explícitamente. Propón duración, producto esperado y complejidad como recomendaciones editables coherentes con el temario. Genera varias opciones concretas y distintas de objetivo general/aprendizaje esperado, objetivo específico y habilidades a desarrollar, siempre derivadas del contenido. Separa datos explícitos y recomendaciones inferidas. Recomienda una distribución tentativa entre P1, P2 y P3, distinguiéndola del contenido original.",
@@ -355,15 +357,15 @@ async function handleCourseSyllabusPdf(slot){
  const button=$f(slot==="activity"?"readGenCourseSyllabus":"readExamCourseSyllabus");
  const status=$f(prefix+"CourseSyllabusStatus");
  if(!file)return alert("Selecciona el PDF del temario.");
- button.disabled=true;status.textContent="Leyendo PDF y extrayendo unidades, objetivos y temas...";
+ button.disabled=true;status.textContent="Iniciando lectura del PDF...";
  try{
-  const syllabus=await readCourseSyllabusPdf(file);
+  const syllabus=await readCourseSyllabusPdf(file,message=>{status.textContent=message;});
   featureState.uploadedSyllabi[slot]=syllabus;
   renderCourseSyllabusPdfPreview(slot);
   if(slot==="activity")applyCourseSyllabusToForm(slot);
   status.textContent="Temario leído. Se completaron los campos identificables; revisa las propuestas y confirma los datos inferidos.";
  }catch(error){
-  status.textContent="No se pudo leer el temario: "+syllabusReadError(error);
+  status.textContent="No se pudo procesar el temario: "+syllabusReadError(error);
  }finally{button.disabled=false;}
 }
 bind("readGenCourseSyllabus","click",()=>handleCourseSyllabusPdf("activity"));
