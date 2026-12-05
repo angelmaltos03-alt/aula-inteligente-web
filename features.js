@@ -209,11 +209,19 @@ function renderCourseSyllabusPdfPreview(slot){
   (syllabus.guidedActivities.length?'<details><summary>Actividades bajo conducción académica ('+syllabus.guidedActivities.length+')</summary><ul>'+syllabus.guidedActivities.map(x=>'<li>'+escapeF(x)+'</li>').join("")+'</ul></details>':"")+
   (syllabus.independentActivities.length?'<details><summary>Actividades independientes ('+syllabus.independentActivities.length+')</summary><ul>'+syllabus.independentActivities.map(x=>'<li>'+escapeF(x)+'</li>').join("")+'</ul></details>':"")+
   evaluation+
+  (slot==="activity"?'<div class="feature-card"><b>Opciones sugeridas a partir del temario</b>'+
+   '<label>Objetivo general / aprendizaje esperado</label><select data-syllabus-choice="learning"><option value="">Selecciona una propuesta</option>'+syllabus.objectiveOptions.map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select>'+
+   '<label>Objetivo específico</label><select data-syllabus-choice="specific"><option value="">Selecciona una propuesta</option>'+syllabus.specificObjectiveOptions.map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select>'+
+   '<label>Habilidades a desarrollar</label><select data-syllabus-choice="skills"><option value="">Selecciona una propuesta</option>'+syllabus.skillsOptions.map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select></div>':"")+
   '<button type="button" class="secondary" data-use-course-syllabus="'+slot+'">Usar temas seleccionados en '+(slot==="activity"?"la rúbrica":"el examen")+'</button></div>';
  target.querySelectorAll("[data-course-syllabus]").forEach(input=>input.addEventListener("change",()=>{
   const index=Number(input.dataset.courseIndex),topic=topics[index];if(topic)topic.selected=input.checked;
  }));
  target.querySelector("[data-use-course-syllabus]")?.addEventListener("click",()=>applyCourseSyllabusToForm(slot));
+ target.querySelectorAll("[data-syllabus-choice]").forEach(select=>select.addEventListener("change",()=>{
+  const map={learning:["genLearning",syllabus.objectiveOptions],specific:["genSpecificObjective",syllabus.specificObjectiveOptions],skills:["genSkills",syllabus.skillsOptions]};
+  const item=map[select.dataset.syllabusChoice];if(item&&select.value!=="")$f(item[0]).value=item[1][Number(select.value)]||"";
+ }));
 }
 function selectedCourseSyllabus(slot,partial=0){
  const syllabus=featureState.uploadedSyllabi[slot];
@@ -269,7 +277,8 @@ async function handleCourseSyllabusPdf(slot){
   const syllabus=await readCourseSyllabusPdf(file);
   featureState.uploadedSyllabi[slot]=syllabus;
   renderCourseSyllabusPdfPreview(slot);
-  status.textContent="Temario leído. Revisa y desmarca los temas que no quieras utilizar.";
+  if(slot==="activity")applyCourseSyllabusToForm(slot);
+  status.textContent="Temario leído. Se completaron los campos identificables; revisa las propuestas y confirma los datos inferidos.";
  }catch(error){
   status.textContent="No se pudo leer el temario: "+error.message;
  }finally{button.disabled=false;}
