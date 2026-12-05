@@ -229,7 +229,7 @@ function loadSyllabusIntoField(fieldId,partialId,statusId){
 bind("loadGenSyllabus","click",()=>loadSyllabusIntoField("genTopic","genPartial","genSyllabusStatus"));
 bind("loadExamSyllabus","click",()=>loadSyllabusIntoField("examTopic","examPartial","examSyllabusStatus"));
 
-const COURSE_SYLLABUS_SYSTEM="Eres un lector académico y diseñador instruccional universitario. Distingue con rigor los datos textuales del documento y las propuestas pedagógicas que se te solicitan. Extrae solo si aparecen explícitamente: asignatura, clave, carrera, academia, docente, cuatrimestre/semestre, sección, turno, fecha de entrega, lugar de entrega, nivel académico y duración. Para cada dato extraído devuelve además un campo *_source_evidence con una cita textual breve y exacta que permita localizarlo en el documento. Si un dato no aparece, devuelve tanto el dato como su evidencia en cadena vacía; nunca lo deduzcas, supongas ni uses valores predeterminados. Copia en learning_purpose el texto de fines de aprendizaje o formación si existe y acompáñalo con learning_purpose_source_evidence textual.  Conserva la numeración, títulos, temas, subtemas, actividades guiadas e independientes y criterios de evaluación con sus porcentajes. Para cada tema incluye evidencia textual breve. Usa el producto esperado seleccionado por el docente para formular propuestas diferentes y alineadas: objetivo general de la actividad, aprendizaje esperado, objetivo específico y habilidades a desarrollar. Si hay fines de aprendizaje en el documento, úsalos como base; los objetivos de actividad deben ser observables y coherentes con el producto, no simples copias del temario. No cambies ni recomiendes otro producto. No inventes duración, complejidad, fechas, academia, carrera, turno ni datos ausentes. Para cada tema sugiere un parcial del 1 al 3 como propuesta docente, no como dato oficial. Devuelve únicamente JSON válido.";
+const COURSE_SYLLABUS_SYSTEM="Eres lector académico de temarios universitarios. Responde en JSON breve. Extrae asignatura, clave, carrera, academia, docente, nivel, cuatrimestre, sección, turno, fecha, lugar y duración solo si aparecen literalmente en el texto. Para cada dato extraído incluye una cita exacta *_source_evidence; si no existe evidencia, devuelve ambos campos vacíos. No infieras datos administrativos. Conserva todos los títulos, numeración, unidades, temas y subtemas. Recupera de forma concisa fines de aprendizaje, actividades guiadas e independientes y criterios de evaluación con porcentajes. A partir del temario y del producto elegido por el docente, formula una propuesta breve y distinta para objetivo general, aprendizaje esperado, objetivo específico y habilidades. No cambies el producto ni inventes información ausente. Sugiere el parcial de cada tema solo como recomendación. Devuelve una sola propuesta por campo educativo y JSON válido.";
 function syllabusReadError(error){
  if(error instanceof Error&&error.message)return error.message;
  if(typeof error==="string"&&error.trim())return error;
@@ -241,6 +241,23 @@ function syllabusReadError(error){
  }
  return "Error interno sin mensaje. Comprueba si el PDF está protegido, dañado o vacío; intenta volver a exportarlo como PDF.";
 }
+function sampleCourseSyllabusSource(text,maxChars=10500){
+ const source=String(text||"").trim();if(source.length<=maxChars)return source;
+ const lines=source.split(/\r?\n/);const blocks=[];let block="";
+ for(const line of lines){
+  const parts=line.length>700?line.match(/.{1,700}/g)||[line]:[line];
+  for(const part of parts){
+   if(block.length+part.length+1>700){if(block)blocks.push(block);block=part;}
+   else block+=(block?"\n":"")+part;
+  }
+ }
+ if(block)blocks.push(block);
+ const chosen=new Set([0,1,blocks.length-2,blocks.length-1]);
+ for(let i=1;i<=10;i++)chosen.add(Math.round((blocks.length-1)*i/11));
+ let result=[...chosen].filter(i=>i>=0&&i<blocks.length).sort((a,b)=>a-b).map(i=>blocks[i]).join("\n\n");
+ if(result.length>maxChars)result=result.slice(0,maxChars);
+ return result+"\n\n[Extracto distribuido a lo largo del documento para conservar unidades y secciones.]";
+}
 async function readCourseSyllabusPdf(file,onProgress=null,options={}){
  if(!file)throw new Error("Selecciona el PDF del temario.");
  if((file.name.split(".").pop()||"").toLowerCase()!=="pdf"&&file.type!=="application/pdf")throw new Error("Este cargador acepta PDF. Convierte el archivo a PDF antes de subirlo.");
@@ -250,21 +267,22 @@ async function readCourseSyllabusPdf(file,onProgress=null,options={}){
  if(String(extracted||"").trim().length<50)throw new Error("El PDF se abrió, pero no contiene suficiente texto legible. Si es un escaneo, revisa su nitidez; también puedes volver a exportarlo como PDF con texto seleccionable.");
  const source=String(extracted).trim();
  if(!localModelReady())throw new Error("El PDF sí se pudo abrir y extraer, pero falta preparar Qwen3.5 para identificar unidades, objetivos y habilidades. Abre Panel docente, pulsa «Descargar y preparar modelo» y vuelve a leer el PDF.");
- if(typeof onProgress==="function")onProgress("3/3 · Texto extraído. Qwen3.5 está identificando unidades, objetivos y actividades...");
- const excerpt=source.length>20000?source.slice(0,12000)+"\n\n[Fragmento intermedio omitido]\n\n"+source.slice(-7000):source;
+ if(typeof onProgress==="function")onProgress("3/3 · Texto extraído. Qwen3.5 está analizando un extracto optimizado del temario...");
+ const excerpt=sampleCourseSyllabusSource(source,10500);
+ const extractionMaxTokens=source.length<=9000?1350:(source.length<=18000?1550:1750);
  const payload={
   task:"Lee el temario completo y extrae todos los datos respaldados por el documento. Los campos administrativos deben quedar vacíos cuando no estén escritos explícitamente. Conserva los fines de aprendizaje originales. A partir de los temas, fines de aprendizaje y actividades del curso, genera propuestas para objetivo general, aprendizaje esperado, objetivo específico y habilidades, adaptadas al producto esperado elegido por el docente. No inventes datos de grupo, docente, turno, fechas, lugar, nivel ni duración. El producto esperado seleccionado es una instrucción del docente: respétalo y no lo sustituyas.",
   preferred_product:String(options.preferredProduct||""),
   source_file:file.name,source_text:excerpt,
   output_schema:{
    subject:"",subject_source_evidence:"",course_code:"",course_code_source_evidence:"",career:"",career_source_evidence:"",academy:"",academy_source_evidence:"",teacher:"",teacher_source_evidence:"",academic_level:"",academic_level_source_evidence:"",term:"",term_source_evidence:"",section:"",section_source_evidence:"",shift:"",shift_source_evidence:"",due_date:"",due_date_source_evidence:"",delivery_place:"",delivery_place_source_evidence:"",duration_recommendation:"",duration_source_evidence:"",product_recommendation:"",complexity_recommendation:"",learning_purpose:"",learning_purpose_source_evidence:"",objective_options:[""],learning_outcome_options:[""],specific_objective_options:[""],skills_options:[""],
-   units:[{number:"1",title:"",topics:[{title:"1.1 Fundamentos",description:"",source_evidence:"",suggested_partial:1}]}],
+   units:[{number:"1",title:"",topics:[{title:"1.1 Fundamentos",description:"breve descripción",suggested_partial:1}]}],
    guided_activities:[""],independent_activities:[""],
-   course_assessment_criteria:[{name:"",weight_percent:null,source_evidence:""}],
+   course_assessment_criteria:[{name:"",weight_percent:null}],
    notes:[""]
   }
  };
- const parsed=await requestLocalLLMJson(payload,1900,COURSE_SYLLABUS_SYSTEM);
+ const parsed=await requestLocalLLMJson(payload,extractionMaxTokens,COURSE_SYLLABUS_SYSTEM);
  const normalizeSourceEvidence=value=>String(value||"").toLocaleLowerCase("es-MX").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim();
  const normalizedSource=normalizeSourceEvidence(source);
  const explicitField=(value,evidence)=>{
@@ -404,7 +422,7 @@ async function handleCourseSyllabusPdf(slot){
   featureState.uploadedSyllabi[slot]=syllabus;
   renderCourseSyllabusPdfPreview(slot);
   if(slot==="activity")applyCourseSyllabusToForm(slot);
-  status.textContent=slot==="activity"?"Temario leído. Se cargaron la asignatura y los temas; se propusieron objetivo general, aprendizaje esperado, objetivo específico y habilidades según el producto esperado: "+$f("genProduct").value+". Los datos administrativos sin evidencia textual se dejaron vacíos. Revisa y ajusta las propuestas.":"Temario leído. Se conservaron los datos identificados y los temas del documento.";
+  status.textContent=slot==="activity"?"Temario leído con análisis optimizado. Se cargaron la asignatura y los temas; se propusieron objetivo general, aprendizaje esperado, objetivo específico y habilidades según: "+$f("genProduct").value+". Los datos sin evidencia textual se dejaron vacíos. Revisa las propuestas.":"Temario leído con análisis optimizado. Se conservaron los datos identificados y los temas."
  }catch(error){
   status.textContent="No se pudo procesar el temario: "+syllabusReadError(error);
  }finally{button.disabled=false;}
