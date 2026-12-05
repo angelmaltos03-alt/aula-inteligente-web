@@ -892,12 +892,12 @@ function renderExam(){
   $f("examAttemptResult").innerHTML="";
 }
 
-function compactExamTopicText(value,maxChars=5200){
+function compactExamTopicText(value,maxChars=3600){
  const lines=String(value||"").split(/\r?\n|[;•]+/).map(line=>line.trim()).filter(Boolean);
  const unique=[...new Set(lines)];
  const kept=[];let used=0;
- for(const line of unique.slice(0,32)){
-  const clean=line.slice(0,220);
+ for(const line of unique.slice(0,24)){
+  const clean=line.slice(0,180);
   if(used+clean.length+1>maxChars)break;
   kept.push(clean);used+=clean.length+1;
  }
@@ -910,7 +910,7 @@ function compactExamSyllabusContext(syllabus){
   course_code:String(syllabus.course_code||"").slice(0,40),
   academic_level:String(syllabus.academic_level||"").slice(0,80),
   term:String(syllabus.term||"").slice(0,60),
-  learning_purpose:String(syllabus.learning_purpose||"").slice(0,900)
+  learning_purpose:String(syllabus.learning_purpose||"").slice(0,650)
  };
 }
 function examOutputTokenBudget(payload,questionCount){
@@ -961,7 +961,7 @@ bind("generateExam","click",async()=>{
         instructions:opportunity==="second"
           ?"Crea una evaluación equivalente en cobertura, nivel, extensión y dificultad a la primera oportunidad, pero con reactivos, casos, datos y distractores diferentes. No reutilices ni parafrasees preguntas de la primera oportunidad."
           :"Crea la primera oportunidad del examen ordinario, con reactivos originales y cobertura equilibrada del temario.",
-        ...(opportunity==="second"&&firstQuestions.length?{questions_to_avoid:firstQuestions.map(q=>String(q.question||"").slice(0,160)).slice(0,count)}:{})
+        ...(opportunity==="second"&&firstQuestions.length?{questions_to_avoid:firstQuestions.map(q=>String(q.question||"").slice(0,65)).slice(0,count)}:{})
       };
       const response=await requestLocalLLMJson(payload,examOutputTokenBudget(payload,count),FEATURE_EXAM_SYSTEM);
       let questions=cleanExamQuestions(response.questions,requestedType);
