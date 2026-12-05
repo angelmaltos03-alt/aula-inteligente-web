@@ -73,8 +73,8 @@ const featureMarkup = [
 '<div class="field"><label for="genPartial">Parcial de referencia</label><select id="genPartial"><option value="0">Temario completo</option><option value="1">Primer parcial · S1–S3</option><option value="2">Segundo parcial · S4–S7</option><option value="3">Tercer parcial · S8–S11</option></select></div><div class="field"><button type="button" class="secondary" id="loadGenSyllabus">Cargar temas aprobados del parcial</button><span class="muted" id="genSyllabusStatus"></span></div>',
 '<div class="field wide"><label for="genCourseSyllabusPdf">PDF del temario de clase (para esta actividad/rúbrica)</label><input id="genCourseSyllabusPdf" type="file" accept=".pdf,application/pdf"><button type="button" class="secondary" id="readGenCourseSyllabus">Leer PDF del temario</button><span class="muted" id="genCourseSyllabusStatus">Sube el programa de la asignatura, antología o temario en PDF. Se extraerán unidades, objetivos y actividades.</span><div id="genCourseSyllabusPreview"></div></div>',
 '<div class="field"><label for="genTeacher">Docente</label><input id="genTeacher" placeholder="Nombre del docente"></div><div class="field"><label for="genAcademy">Academia</label><input id="genAcademy" value="INGENIERÍA"></div>',
-'<div class="field"><label for="genCareer">Carrera</label><input id="genCareer" placeholder="Ej. Ingeniería en Sistemas"></div><div class="field"><label for="genTerm">Cuatrimestre</label><input id="genTerm" placeholder="Ej. 4.º"></div>',
-'<div class="field"><label for="genSection">Sección</label><input id="genSection" placeholder="Ej. A"></div><div class="field"><label for="genShift">Turno</label><input id="genShift" placeholder="Ej. Sabatino"></div>',
+'<div class="field"><label for="genCareer">Carrera INSUNTE · Torreón</label><select id="genCareer"><option value="">Selecciona carrera</option></select></div><div class="field"><label for="genTerm">Cuatrimestre</label><select id="genTerm"><option value="">Selecciona cuatrimestre</option><option value="1">1.º Cuatrimestre</option><option value="2">2.º Cuatrimestre</option><option value="3">3.º Cuatrimestre</option><option value="4">4.º Cuatrimestre</option><option value="5">5.º Cuatrimestre</option><option value="6">6.º Cuatrimestre</option><option value="7">7.º Cuatrimestre</option><option value="8">8.º Cuatrimestre</option><option value="9">9.º Cuatrimestre</option></select></div>',
+'<div class="field"><label for="genSection">Sección</label><input id="genSection" placeholder="Ej. A"></div><div class="field"><label for="genShift">Turno</label><select id="genShift"><option value="">Selecciona modalidad</option><option value="sabatino">Ejecutivo Sabatino</option><option value="dominical">Ejecutivo Dominical</option></select><small class="muted">Catálogo de carreras publicado para campus Torreón; la institución muestra modalidades mixtas sabatina y dominical.</small></div>',
 '<div class="field"><label for="genDueDate">Fecha de entrega</label><input id="genDueDate" type="date"></div><div class="field"><label for="genDeliveryPlace">Lugar de entrega</label><input id="genDeliveryPlace" placeholder="Ej. Plataforma / aula"></div>',
 '<div class="field"><label for="genLevel">Nivel / semestre</label><input id="genLevel" placeholder="Ej. Licenciatura, 4.º semestre"></div><div class="field"><label for="genDuration">Duración estimada</label><select id="genDuration"><option>60 minutos</option><option selected>90 minutos</option><option>2 horas</option><option>Una semana</option><option>Dos semanas</option></select></div>',
 '<div class="field"><label for="genProduct">Producto esperado</label><select id="genProduct"><option>Investigación técnica</option><option>Estudio de caso</option><option>Presentación y exposición</option><option>Mapa conceptual o comparativo</option><option>Proyecto aplicado</option><option>Reporte escrito</option></select></div><div class="field"><label for="genDifficulty">Complejidad</label><select id="genDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div>',
@@ -86,9 +86,9 @@ const featureMarkup = [
 '</div></section>',
 '<section id="exam" class="panel"><div class="card">',
 '<h1>Modo examen</h1><p class="sub">Genera exámenes por tema, crea versiones A y B con orden y opciones mezcladas, permite responderlos y califica automáticamente las preguntas objetivas.</p>',
-'<div class="fields"><div class="field"><label for="examCareer">Carrera</label><input id="examCareer" value="INGENIERÍA"></div><div class="field"><label for="examSubject">Asignatura</label><input id="examSubject" placeholder="Ej. Metrología y normalización"></div>',
+'<div class="fields"><div class="field"><label for="examCareer">Carrera INSUNTE · Torreón</label><select id="examCareer"><option value="">Selecciona carrera</option></select></div><div class="field"><label for="examSubject">Asignatura</label><input id="examSubject" placeholder="Ej. Metrología y normalización"></div>',
 '<div class="field"><label for="examTypeLabel">Examen tipo</label><input id="examTypeLabel" placeholder="Ej. Tercer parcial"></div><div class="field"><label for="examTeacher">Docente</label><input id="examTeacher" value="ING. JOSE ANGEL SIFUENTES MALTOS"></div>',
-'<div class="field"><label for="examTerm">Cuatrimestre</label><input id="examTerm" placeholder="Ej. Cuarto"></div><div class="field"><label for="examGroup">Grupo / turno</label><input id="examGroup" value="MIXTO"></div>',
+'<div class="field"><label for="examTerm">Cuatrimestre</label><select id="examTerm"><option value="">Selecciona cuatrimestre</option><option value="1">1.º Cuatrimestre</option><option value="2">2.º Cuatrimestre</option><option value="3">3.º Cuatrimestre</option><option value="4">4.º Cuatrimestre</option><option value="5">5.º Cuatrimestre</option><option value="6">6.º Cuatrimestre</option><option value="7">7.º Cuatrimestre</option><option value="8">8.º Cuatrimestre</option><option value="9">9.º Cuatrimestre</option></select></div><div class="field"><label for="examGroup">Grupo</label><input id="examGroup" placeholder="Ej. IIS 4.º"></div><div class="field"><label for="examShift">Turno</label><select id="examShift"><option value="">Selecciona modalidad</option><option value="sabatino">Ejecutivo Sabatino</option><option value="dominical">Ejecutivo Dominical</option></select></div>',
 '<div class="field"><label for="examPeriod">Periodo</label><input id="examPeriod" placeholder="Ej. Septiembre - diciembre 2026"></div><div class="field"><label for="examDate">Fecha</label><input id="examDate" type="date"></div>',
 '<div class="field wide"><label for="examTopic">Temas del examen</label><textarea id="examTopic" rows="3" placeholder="Carga desde la dosificación aprobada o pega los temas."></textarea></div>',
 '<div class="field wide"><label for="examCourseSyllabusPdf">PDF del temario de clase (para este examen)</label><input id="examCourseSyllabusPdf" type="file" accept=".pdf,application/pdf"><button type="button" class="secondary" id="readExamCourseSyllabus">Leer PDF del temario</button><span class="muted" id="examCourseSyllabusStatus">Sube el programa de la asignatura para extraer temas, subtemas y objetivos del examen.</span><div id="examCourseSyllabusPreview"></div></div>',
@@ -129,6 +129,69 @@ nav.querySelectorAll('.tab[data-tab]').forEach(button => {
   }
 });
 function bind(id,event,handler){const el=$f(id);if(el)el.addEventListener(event,handler);}
+
+const INSUNTE_TORREON_CAREERS_BY_SHIFT={
+ sabatino:["Derecho","Administración de Empresas","Contaduría Pública","Negocios Internacionales","Psicología Humanista","Ingeniería Industrial y de Sistemas","Ingeniería Industrial en Manufactura"],
+ dominical:["Derecho","Administración de Empresas","Contaduría Pública","Negocios Internacionales","Psicología Humanista","Ingeniería Industrial y de Sistemas","Ingeniería Industrial en Manufactura"]
+};
+const ACADEMIC_TERM_LABELS={"1":"1.º Cuatrimestre","2":"2.º Cuatrimestre","3":"3.º Cuatrimestre","4":"4.º Cuatrimestre","5":"5.º Cuatrimestre","6":"6.º Cuatrimestre","7":"7.º Cuatrimestre","8":"8.º Cuatrimestre","9":"9.º Cuatrimestre"};
+function normalizeAcademicText(value){
+ return String(value||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+}
+function academicTermNumber(value){
+ const text=normalizeAcademicText(value);
+ const digit=text.match(/\b([1-9])\b/);
+ if(digit)return Number(digit[1]);
+ const words=[["primero",1],["primer",1],["primera",1],["segundo",2],["segunda",2],["tercero",3],["tercer",3],["tercera",3],["cuarto",4],["cuarta",4],["quinto",5],["quinta",5],["sexto",6],["sexta",6],["septimo",7],["septima",7],["octavo",8],["octava",8],["noveno",9],["novena",9],["uno",1],["dos",2],["tres",3],["cuatro",4],["cinco",5],["seis",6],["siete",7],["ocho",8],["nueve",9]];
+ for(const [word,number] of words)if(new RegExp("\\b"+word+"\\b").test(text))return number;
+ return 0;
+}
+function setAcademicTermFromText(id,value){
+ const element=$f(id);if(!element||element.tagName!=="SELECT"||element.value)return;
+ const number=academicTermNumber(value);
+ if(number)element.value=String(number);
+}
+function selectedOptionText(id){
+ const element=$f(id);
+ return element?.selectedOptions?.[0]?.textContent?.trim()||"";
+}
+function setShiftFromText(id,value){
+ const element=$f(id);if(!element||element.value||!value)return;
+ const text=normalizeAcademicText(value);
+ if(/\b(sabatino|sabado|sabatina)\b/.test(text))element.value="sabatino";
+ else if(/\b(dominical|domingo)\b/.test(text))element.value="dominical";
+}
+function populateInsunteCareerSelect(careerId,shiftId){
+ const select=$f(careerId);if(!select)return;
+ const current=select.value,shift=$f(shiftId)?.value||"";
+ const careers=shift?INSUNTE_TORREON_CAREERS_BY_SHIFT[shift]:INSUNTE_TORREON_CAREERS_BY_SHIFT.sabatino;
+ select.innerHTML='<option value="">Selecciona carrera</option>'+careers.map(name=>'<option value="'+escapeF(name)+'">'+escapeF(name)+'</option>').join("");
+ if(careers.includes(current))select.value=current;
+}
+function setInsunteCareerFromText(id,value){
+ const select=$f(id);if(!select||select.value||!value)return;
+ const text=normalizeAcademicText(value),careers=INSUNTE_TORREON_CAREERS_BY_SHIFT.sabatino;
+ let match=careers.find(name=>normalizeAcademicText(name)===text);
+ if(!match){
+  if(text.includes("manufactura"))match="Ingeniería Industrial en Manufactura";
+  else if(text.includes("sistema"))match="Ingeniería Industrial y de Sistemas";
+  else if(text.includes("contad"))match="Contaduría Pública";
+  else if(text.includes("administracion"))match="Administración de Empresas";
+  else if(text.includes("negocio"))match="Negocios Internacionales";
+  else if(text.includes("psicologia"))match="Psicología Humanista";
+  else if(text.includes("derecho"))match="Derecho";
+ }
+ if(match&&careers.includes(match))select.value=match;
+ else if(String(value).trim()&&!["ingenieria","licenciatura","universidad","insunte"].includes(text)){select.add(new Option(String(value),String(value)));select.value=String(value);}
+}
+function initializeInsunteAcademicSelectors(){
+ populateInsunteCareerSelect("genCareer","genShift");
+ populateInsunteCareerSelect("examCareer","examShift");
+ bind("genShift","change",()=>populateInsunteCareerSelect("genCareer","genShift"));
+ bind("examShift","change",()=>populateInsunteCareerSelect("examCareer","examShift"));
+}
+initializeInsunteAcademicSelectors();
+
 
 function syllabusTopicsFor(partial){
  return window.AULA_SYLLABUS?.getTopics(Number(partial)||0)||[];
@@ -202,15 +265,6 @@ async function readCourseSyllabusPdf(file){
   courseAssessmentCriteria:asArray(parsed.course_assessment_criteria),
   notes:asArray(parsed.notes).map(String)
  };
-},specificObjectiveOptions:asArray(parsed.specific_objective_options).map(String).filter(Boolean),skillsOptions:asArray(parsed.skills_options).map(String).filter(Boolean),
-  subject:String(parsed.subject||""),courseCode:String(parsed.course_code||""),
-  academicLevel:String(parsed.academic_level||""),term:String(parsed.term||""),
-  learningPurpose:String(parsed.learning_purpose||""),
-  units,guidedActivities:asArray(parsed.guided_activities).map(String),
-  independentActivities:asArray(parsed.independent_activities).map(String),
-  courseAssessmentCriteria:asArray(parsed.course_assessment_criteria),
-  notes:asArray(parsed.notes).map(String)
- };
 }
 function renderCourseSyllabusPdfPreview(slot){
  const syllabus=featureState.uploadedSyllabi[slot];
@@ -275,8 +329,12 @@ function applyCourseSyllabusToForm(slot){
  $f(prefix+"Topic").value=topicText;
  if(!$f(prefix+"Subject").value.trim()&&syllabus.subject)$f(prefix+"Subject").value=syllabus.subject;
  if(slot==="activity"){
-  const setIfBlank=(id,value)=>{const el=$f(id);if(el&&value&&!el.value.trim())el.value=value;};
-  setIfBlank("genCareer",syllabus.career);setIfBlank("genTerm",syllabus.term);setIfBlank("genSection",syllabus.section);setIfBlank("genShift",syllabus.shift);setIfBlank("genDueDate",syllabus.dueDate);setIfBlank("genDeliveryPlace",syllabus.deliveryPlace);setIfBlank("genLevel",syllabus.academicLevel);
+  const setIfBlank=(id,value)=>{const el=$f(id);if(el&&value&&!String(el.value||"").trim())el.value=value;};
+  setInsunteCareerFromText("genCareer",syllabus.career);
+  setAcademicTermFromText("genTerm",syllabus.term);
+  setShiftFromText("genShift",syllabus.shift);
+  populateInsunteCareerSelect("genCareer","genShift");
+  setIfBlank("genSection",syllabus.section);setIfBlank("genDueDate",syllabus.dueDate);setIfBlank("genDeliveryPlace",syllabus.deliveryPlace);setIfBlank("genLevel",syllabus.academicLevel);
   if(syllabus.durationRecommendation&&$f("genDuration"))$f("genDuration").value=syllabus.durationRecommendation;
   if(syllabus.productRecommendation&&$f("genProduct"))$f("genProduct").value=syllabus.productRecommendation;
   if(syllabus.complexityRecommendation&&$f("genDifficulty"))$f("genDifficulty").value=syllabus.complexityRecommendation;
@@ -284,7 +342,10 @@ function applyCourseSyllabusToForm(slot){
   if(!$f("genSpecificObjective").value.trim()&&syllabus.specificObjectiveOptions[0])$f("genSpecificObjective").value=syllabus.specificObjectiveOptions[0];
   if(!$f("genSkills").value.trim()&&syllabus.skillsOptions[0])$f("genSkills").value=syllabus.skillsOptions[0];
  }else{
-  if(!$f("examTerm").value.trim()&&syllabus.term)$f("examTerm").value=syllabus.term;
+  setInsunteCareerFromText("examCareer",syllabus.career);
+  setAcademicTermFromText("examTerm",syllabus.term);
+  setShiftFromText("examShift",syllabus.shift);
+  populateInsunteCareerSelect("examCareer","examShift");
  }
  $f(prefix+"CourseSyllabusStatus").textContent=topics.length+" temas incorporados desde "+syllabus.fileName+".";
 }
@@ -448,8 +509,8 @@ bind("runTutor","click",async()=>{
 function renderGeneratedActivityPreview(item){
   const meta={
     teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",
-    career:$f("genCareer").value.trim(),term:$f("genTerm").value.trim(),
-    section:$f("genSection").value.trim(),shift:$f("genShift").value.trim(),
+    career:$f("genCareer").value.trim(),term:ACADEMIC_TERM_LABELS[$f("genTerm").value]||"",
+    section:$f("genSection").value.trim(),shift:selectedOptionText("genShift"),
     dueDate:$f("genDueDate").value,deliveryPlace:$f("genDeliveryPlace").value.trim()
   };
   const date=meta.dueDate?new Date(meta.dueDate+"T12:00:00").toLocaleDateString("es-MX"):"";
@@ -512,8 +573,8 @@ function applyGeneratedActivity(item){
   };
   db.activity.nemaxMetadata={
     teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",
-    career:$f("genCareer").value.trim(),term:$f("genTerm").value.trim(),
-    section:$f("genSection").value.trim(),shift:$f("genShift").value.trim(),
+    career:$f("genCareer").value.trim(),term:ACADEMIC_TERM_LABELS[$f("genTerm").value]||"",
+    section:$f("genSection").value.trim(),shift:selectedOptionText("genShift"),
     dueDate:$f("genDueDate").value,deliveryPlace:$f("genDeliveryPlace").value.trim()
   };
   db.activity.title=String(item.title||"Actividad generada");
@@ -555,7 +616,7 @@ bind("generateActivity","click",async()=>{
       uploaded_course_syllabus:uploadedCourseSyllabus,
       syllabus_source_excerpt:uploadedCourseSyllabus?.source_excerpt||window.AULA_SYLLABUS?.getSourceExcerpt()||"",
       institution:"Instituto Universitario del Norte",template:"RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX",
-      metadata:{teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",career:$f("genCareer").value.trim(),term:$f("genTerm").value.trim(),section:$f("genSection").value.trim(),shift:$f("genShift").value.trim(),due_date:$f("genDueDate").value,delivery_place:$f("genDeliveryPlace").value.trim()},
+      metadata:{teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim()||"INGENIERÍA",career:$f("genCareer").value.trim(),term:ACADEMIC_TERM_LABELS[$f("genTerm").value]||"",section:$f("genSection").value.trim(),shift:selectedOptionText("genShift"),due_date:$f("genDueDate").value,delivery_place:$f("genDeliveryPlace").value.trim()},
       duration:$f("genDuration").value,preferred_product:$f("genProduct").value,
       complexity:$f("genDifficulty").value,learning_outcome:$f("genLearning").value.trim(),objective_specific:$f("genSpecificObjective").value.trim(),skills:$f("genSkills").value.trim(),
       rubric_constraints:{minimum_criteria:4,maximum_criteria:6,total_points:50,columns:["No.","Concepto","Criterios","Valor","Obtiene"],observable_descriptors:true},
@@ -725,7 +786,7 @@ bind("generateExam","click",async()=>{
         career:$f("examCareer").value.trim()||"INGENIERÍA",
         examType:$f("examTypeLabel").value.trim()||"EXAMEN ORDINARIO",
         teacher:$f("examTeacher").value.trim()||"ING. JOSE ANGEL SIFUENTES MALTOS",
-        term:$f("examTerm").value.trim(),group:$f("examGroup").value.trim()||"MIXTO",
+        term:ACADEMIC_TERM_LABELS[$f("examTerm").value]||"",group:[$f("examGroup").value.trim(),selectedOptionText("examShift")].filter(Boolean).join(" / ")||"MIXTO",
         period:$f("examPeriod").value.trim(),date:$f("examDate").value
       }
     };
