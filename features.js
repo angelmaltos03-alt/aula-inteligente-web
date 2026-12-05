@@ -673,7 +673,7 @@ function applyGeneratedActivity(item){
   tab("activity");
 }
 function buildAutomaticActivity({subject,topic,product,complexity,duration,courseSyllabus,courseTopics,selectedTopics}){
- const focus=String(topic||"").split(/\\n|[;•]+/).map(value=>value.replace(/^\\s*(?:[-*•]|\\d+(?:\\.\\d+)*[.)-]?)\\s*/,"").trim()).filter(Boolean);
+ const focus=String(topic||"").split(/\r?\n|[;•]+/).map(value=>value.replace(/^\s*(?:[-*•]|\d+(?:\.\d+)*[.)-]?)\s*/,"").trim()).filter(Boolean);
  const focusText=focus.slice(0,8).join("; ")||String(topic||"Temas de la asignatura").trim();
  const level=String(complexity||"Intermedia");
  const productName=String(product||"Reporte escrito");
@@ -764,7 +764,7 @@ function buildAutomaticActivity({subject,topic,product,complexity,duration,cours
  const objectiveSpecific="El estudiante "+actionVerb+" al menos los aspectos centrales de "+focusText+" y elaborará "+config.output+" que incluya los elementos solicitados, evidencia o sustento pertinente y conclusiones verificables.";
  const skillSet=productName==="Presentación y exposición"?"investigación documental, síntesis, comunicación oral, diseño de apoyos visuales y argumentación":productName==="Mapa conceptual o comparativo"?"análisis, clasificación, jerarquización, establecimiento de relaciones y comunicación visual":productName==="Proyecto aplicado"?"diagnóstico, planeación, aplicación de conocimientos, solución de problemas y evaluación":productName==="Estudio de caso"?"observación, análisis crítico, aplicación conceptual, toma de decisiones y argumentación": "búsqueda y valoración de información, análisis, síntesis, redacción técnica y comunicación académica";
  const skills="Se fortalecerán las siguientes habilidades: "+skillSet+". El nivel de desempeño esperado será "+(level==="Básica"?"introductorio y guiado":level==="Avanzada"?"autónomo, crítico e integrador":"analítico y autónomo")+".";
- const instructions="Elabora, de manera individual, "+config.noun+" sobre la asignatura "+subject+". Trabaja exclusivamente los temas indicados: "+focusText+". Ajusta el desarrollo al nivel "+level.toLowerCase()+" y entrega "+config.output+". Atiende todos los requisitos y criterios de la rúbrica. Toda afirmación técnica deberá ser explicable y, cuando provenga de una fuente externa, identificable. No inventes datos ni presentes supuestos como hechos.";
+ const instructions="Elabora "+config.noun+" sobre la asignatura "+subject+". Trabaja exclusivamente los temas indicados: "+focusText+". Ajusta el desarrollo al nivel "+level.toLowerCase()+" y entrega "+config.output+". Atiende todos los requisitos y criterios de la rúbrica. Toda afirmación técnica deberá ser explicable y, cuando provenga de una fuente externa, identificable. No inventes datos ni presentes supuestos como hechos.";
  const steps=config.outline.map((step,index)=>step);
  if(level==="Básica")steps.unshift("Revisa los conceptos y definiciones principales de los temas; identifica dudas antes de elaborar el producto.");
  if(level==="Avanzada")steps.push("Incluye una valoración crítica de limitaciones, implicaciones o alternativas y justifica tus conclusiones.");
@@ -775,7 +775,7 @@ function buildAutomaticActivity({subject,topic,product,complexity,duration,cours
  const topicsFromSyllabus=(courseTopics||[]).map(item=>item.title).filter(Boolean);
  const topicsFromPlan=(selectedTopics||[]).map(item=>item.title).filter(Boolean);
  const syllabusTopics=[...new Set([...topicsFromSyllabus,...topicsFromPlan,...focus])];
- const casePrompt="Situación de trabajo: considera un contexto académico, técnico o profesional real o hipotético relacionado con "+focusText+". Delimita qué información está disponible, qué aspectos requieren investigación y cómo aplicarías los conceptos del curso. Distingue claramente los datos proporcionados de los supuestos que propongas.";
+ const casePrompt=productName==="Estudio de caso"?"Situación de trabajo: considera un contexto académico, técnico o profesional real o hipotético relacionado con "+focusText+". Delimita qué información está disponible, qué aspectos requieren investigación y cómo aplicarías los conceptos del curso. Distingue claramente los datos proporcionados de los supuestos que propongas.":productName==="Proyecto aplicado"?"Define una necesidad o problema relacionado con "+focusText+" y diseña una propuesta aplicable. Distingue los datos disponibles de los supuestos y explica cómo valorarías sus resultados.":"";
  const closingReflection="¿Qué conceptos de los temas seleccionados resultaron esenciales para elaborar el producto? ¿Qué limitaciones encontraste en la información disponible y cómo podrían afectar tus conclusiones o decisiones?";
  const referenceRequirement="Registra las fuentes externas que realmente consultes. Prioriza bibliografía académica, normas, manuales técnicos o instituciones reconocidas cuando sean pertinentes; no inventes referencias.";
  const teacherNotes="Actividad generada automáticamente con una plantilla instruccional local a partir de la asignatura, los temas, el producto y la complejidad seleccionados. No utiliza IA generativa. Revisión docente recomendada antes de asignarla.";
