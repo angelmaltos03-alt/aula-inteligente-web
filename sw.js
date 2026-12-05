@@ -1,4 +1,4 @@
-const CACHE_NAME="aula-shell-v17";
+const CACHE_NAME="aula-shell-v18";
 const CORE_FILES=["./","./index.html","./features.js","./syllabus.js","./ai-worker.js","./manifest.webmanifest","./app-icon.svg"];
 self.addEventListener("install",event=>{
  event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(CORE_FILES)).then(()=>self.skipWaiting()));
