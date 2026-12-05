@@ -342,25 +342,97 @@ async function readCourseSyllabusPdf(file,onProgress=null){
  if(typeof onProgress==="function")onProgress("3/3 · Clasificando los datos y preparando los campos...",96,"Revisión local de metadatos, temas y secciones.");return result;
 }
 
+function courseSyllabusPartialGroups(syllabus){
+ const groups=[1,2,3].map(partial=>({
+  partial,
+  title:["","Primer parcial","Segundo parcial","Tercer parcial"][partial],
+  sessions:["","Sesiones S1–S3","Sesiones S4–S7","Sesiones S8–S11"][partial],
+  units:(syllabus.units||[]).map((unit,unitIndex)=>({
+   unit,unitIndex,
+   topics:(unit.topics||[]).map(topic=>({topic,index:syllabus.units.flatMap(item=>item.topics||[]).indexOf(topic)}))
+    .filter(item=>Number(item.topic.suggestedPartial)||1===partial)
+  })).filter(entry=>entry.topics.length)
+ }));
+ return groups;
+}
+function syncCourseSyllabusSelectionControls(slot){
+ const syllabus=featureState.uploadedSyllabi[slot],target=$f((slot==="activity"?"gen":"exam")+"CourseSyllabusPreview");
+ if(!syllabus||!target)return;
+ const allTopics=(syllabus.units||[]).flatMap(unit=>unit.topics||[]);
+ target.querySelectorAll("[data-course-syllabus]").forEach(input=>{
+  const topic=allTopics[Number(input.dataset.courseIndex)];
+  if(topic)input.checked=!!topic.selected;
+ });
+ target.querySelectorAll("[data-course-partial]").forEach(input=>{
+  const partial=Number(input.dataset.coursePartialIndex);
+  const items=allTopics.filter(topic=>(Number(topic.suggestedPartial)||1)===partial);
+  const selected=items.filter(topic=>topic.selected).length;
+  input.checked=items.length>0&&selected===items.length;
+  input.indeterminate=selected>0&&selected<items.length;
+  const count=target.querySelector('[data-course-partial-count="'+partial+'"]');
+  if(count)count.textContent=selected+" de "+items.length+" temas seleccionados";
+ });
+ target.querySelectorAll("[data-course-unit]").forEach(input=>{
+  const unit=syllabus.units[Number(input.dataset.courseUnitIndex)],items=unit?.topics||[];
+  const selected=items.filter(topic=>topic.selected).length;
+  input.checked=items.length>0&&selected===items.length;
+  input.indeterminate=selected>0&&selected<items.length;
+  const count=target.querySelector('[data-course-unit-count="'+Number(input.dataset.courseUnitIndex)+'"]');
+  if(count)count.textContent=selected+"/"+items.length+" temas";
+ });
+ const selected=allTopics.filter(topic=>topic.selected).length;
+ const total=target.querySelector("[data-course-total-count]");
+ if(total)total.textContent=selected+" de "+allTopics.length+" temas seleccionados";
+}
 function renderCourseSyllabusPdfPreview(slot){
  const syllabus=featureState.uploadedSyllabi[slot],target=$f((slot==="activity"?"gen":"exam")+"CourseSyllabusPreview");
  if(!target)return;if(!syllabus){target.innerHTML="";return;}
  const topics=syllabus.units.flatMap(unit=>unit.topics);
+ const partialGroups=courseSyllabusPartialGroups(syllabus);
  const detected=[["Carrera",syllabus.career],["Academia",syllabus.academy],["Docente",syllabus.teacher],["Cuatrimestre",syllabus.term],["Turno",syllabus.shift],["Nivel / semestre",syllabus.academicLevel],["Sección",syllabus.section],["Fecha de entrega",syllabus.dueDate],["Lugar de entrega",syllabus.deliveryPlace],["Duración",syllabus.durationRecommendation]].filter(([,value])=>String(value||"").trim());
  const metadata=detected.length?'<div class="feature-card"><b>Datos localizados en el PDF</b><ul>'+detected.map(([label,value])=>'<li><b>'+escapeF(label)+':</b> '+escapeF(value)+'</li>').join("")+'</ul></div>':'<p class="muted">No se localizaron datos administrativos explícitos. Los campos correspondientes permanecerán vacíos.</p>';
  const evaluation=syllabus.courseAssessmentCriteria.length?'<div class="feature-card"><b>Criterios de evaluación identificados</b><ul>'+syllabus.courseAssessmentCriteria.map(item=>'<li>'+escapeF(item.name||"Criterio")+(item.weight_percent!==null&&item.weight_percent!==undefined?" · "+escapeF(item.weight_percent)+"%":"")+'</li>').join("")+'</ul><small class="muted">Referencia tomada del PDF; no sustituye las ponderaciones institucionales de AULA (50/20/30).</small></div>':"";
  const explicit=[["Objetivo general",syllabus.objectiveOptions],["Aprendizaje esperado",syllabus.learningOutcomeOptions],["Objetivo específico",syllabus.specificObjectiveOptions],["Habilidades / competencias",syllabus.skillsOptions]].filter(([,values])=>values?.length);
+ const groupsHtml=partialGroups.map(group=>{
+  const unitHtml=group.units.map(({unit,unitIndex,topics:unitTopics})=>{
+   const selectedInGroup=unitTopics.filter(item=>item.topic.selected).length;
+   return '<div class="feature-card course-unit-group"><div class="row"><label class="grow course-unit-heading"><input type="checkbox" data-course-unit="true" data-course-unit-index="'+unitIndex+'" '+(unit.topics.length&&unit.topics.every(topic=>topic.selected)?"checked":"")+'> <b>Unidad '+escapeF(unit.number)+'. '+escapeF(unit.title)+'</b></label><small class="muted" data-course-unit-count="'+unitIndex+'">'+unit.topics.filter(topic=>topic.selected).length+"/"+unit.topics.length+' temas</small></div>'+
+    unitTopics.map(({topic,index})=>'<label class="course-topic-choice"><input type="checkbox" data-course-syllabus="true" data-course-index="'+index+'" '+(topic.selected?"checked":"")+'> <span><b>'+escapeF(topic.title)+'</b>'+(topic.description?'<small class="muted">'+escapeF(topic.description)+'</small>':"")+(topic.sourceEvidence?'<details><summary>Fragmento detectado</summary><div class="feature-quote">'+escapeF(topic.sourceEvidence)+'</div></details>':"")+'</span></label>').join("")+
+   '</div>';
+  }).join("");
+  const partialTopics=group.units.flatMap(entry=>entry.topics.map(item=>item.topic));
+  const selected=partialTopics.filter(topic=>topic.selected).length;
+  return '<section class="feature-card course-partial-group"><div class="row"><div class="grow"><b>'+group.title+'</b><small class="muted">'+group.sessions+' · '+group.units.length+' unidades</small></div><label><input type="checkbox" data-course-partial="true" data-course-partial-index="'+group.partial+'" '+(partialTopics.length&&selected===partialTopics.length?"checked":"")+'> Seleccionar todo el parcial</label></div><small class="muted" data-course-partial-count="'+group.partial+'">'+selected+' de '+partialTopics.length+' temas seleccionados</small>'+
+   (unitHtml||'<p class="muted">No se detectaron unidades asignadas a este parcial.</p>')+'</section>';
+ }).join("");
  target.innerHTML='<div class="feature-card"><div class="row"><div class="grow"><b>'+escapeF(syllabus.subject||"Temario leído")+'</b><div class="muted">'+escapeF(syllabus.fileName)+' · '+escapeF(syllabus.courseCode)+' · '+escapeF(syllabus.term||syllabus.academicLevel)+'</div></div><span class="pill">'+topics.length+' temas</span></div>'+
-  '<div class="notice">Lectura local sin IA. Solo se copiaron datos que aparecen en el PDF. Producto esperado y complejidad se conservan según tu selección; la IA local se utilizará al generar la actividad.</div>'+metadata+
+  '<div class="notice">Lectura local sin IA. Revisa la distribución sugerida por parciales. Puedes seleccionar o desmarcar un parcial completo, una unidad completa o temas individuales. El generador utilizará solamente los temas que dejes seleccionados.</div>'+metadata+
   (syllabus.learningPurpose?'<p><b>Fines de aprendizaje detectados:</b> '+escapeF(syllabus.learningPurpose)+'</p>':"")+
   (explicit.length?'<div class="feature-card"><b>Campos pedagógicos escritos en el PDF</b>'+explicit.map(([label,values])=>'<p><b>'+escapeF(label)+':</b> '+escapeF(values[0])+'</p>').join("")+'</div>':"")+
-  '<p><b>Selecciona los temas que quieres utilizar</b></p>'+
-  syllabus.units.map(unit=>'<div class="feature-card"><b>'+escapeF(unit.number)+'. '+escapeF(unit.title)+'</b>'+unit.topics.map(topic=>'<label class="course-topic-choice"><input type="checkbox" data-course-syllabus="'+slot+'" data-course-index="'+topics.indexOf(topic)+'" '+(topic.selected?"checked":"")+'> <span><b>'+escapeF(topic.title)+'</b>'+(topic.description?'<small class="muted">'+escapeF(topic.description)+'</small>':"")+'<small class="muted">Parcial sugerido: '+["","Primero","Segundo","Tercero"][topic.suggestedPartial]+'</small>'+(topic.sourceEvidence?'<details><summary>Fragmento detectado</summary><div class="feature-quote">'+escapeF(topic.sourceEvidence)+'</div></details>':"")+'</span></label>').join("")+'</div>').join("")+
+  '<div class="row"><div class="grow"><b>Temas organizados por parcial</b><small class="muted">La asignación es una sugerencia automática basada en la secuencia de unidades; puedes cambiar la selección.</small></div><b data-course-total-count>'+topics.filter(topic=>topic.selected).length+' de '+topics.length+' temas seleccionados</b></div>'+
+  groupsHtml+
   (syllabus.guidedActivities.length?'<details><summary>Actividades bajo conducción académica ('+syllabus.guidedActivities.length+')</summary><ul>'+syllabus.guidedActivities.map(x=>'<li>'+escapeF(x)+'</li>').join("")+'</ul></details>':"")+
   (syllabus.independentActivities.length?'<details><summary>Actividades independientes ('+syllabus.independentActivities.length+')</summary><ul>'+syllabus.independentActivities.map(x=>'<li>'+escapeF(x)+'</li>').join("")+'</ul></details>':"")+evaluation+
-  '<button type="button" class="secondary" data-use-course-syllabus="'+slot+'">Usar temas seleccionados en '+(slot==="activity"?"la rúbrica":"el examen")+'</button></div>';
- target.querySelectorAll("[data-course-syllabus]").forEach(input=>input.addEventListener("change",()=>{const i=Number(input.dataset.courseIndex),topic=topics[i];if(topic)topic.selected=input.checked;}));
+  '<button type="button" class="secondary" data-use-course-syllabus="true">Usar temas seleccionados en '+(slot==="activity"?"la rúbrica":"el examen")+'</button></div>';
+ target.querySelectorAll("[data-course-syllabus]").forEach(input=>input.addEventListener("change",()=>{
+  const topic=topics[Number(input.dataset.courseIndex)];
+  if(topic)topic.selected=input.checked;
+  syncCourseSyllabusSelectionControls(slot);
+ }));
+ target.querySelectorAll("[data-course-unit]").forEach(input=>input.addEventListener("change",()=>{
+  const unit=syllabus.units[Number(input.dataset.courseUnitIndex)];
+  (unit?.topics||[]).forEach(topic=>{topic.selected=input.checked;});
+  syncCourseSyllabusSelectionControls(slot);
+ }));
+ target.querySelectorAll("[data-course-partial]").forEach(input=>input.addEventListener("change",()=>{
+  const partial=Number(input.dataset.coursePartialIndex);
+  syllabus.units.forEach(unit=>(unit.topics||[]).forEach(topic=>{
+   if((Number(topic.suggestedPartial)||1)===partial)topic.selected=input.checked;
+  }));
+  syncCourseSyllabusSelectionControls(slot);
+ }));
  target.querySelector("[data-use-course-syllabus]")?.addEventListener("click",()=>applyCourseSyllabusToForm(slot));
+ syncCourseSyllabusSelectionControls(slot);
 }
 function selectedCourseSyllabus(slot,partial=0){
  const syllabus=featureState.uploadedSyllabi[slot];
@@ -435,7 +507,7 @@ async function handleCourseSyllabusPdf(slot){
  try{
   const syllabus=await readCourseSyllabusPdf(file,(message,percent,detail)=>{status.textContent=message;setCourseSyllabusProgress(slot,message,percent,detail);});
   featureState.uploadedSyllabi[slot]=syllabus;renderCourseSyllabusPdfPreview(slot);applyCourseSyllabusToForm(slot);
-  status.textContent="Temario leído sin IA: "+syllabus.units.length+" unidades y "+syllabus.units.reduce((sum,unit)=>sum+unit.topics.length,0)+" temas. Los campos que no aparecen en el PDF se dejaron vacíos. Selecciona producto y complejidad; al generar, la IA completará los campos pedagógicos.";
+  status.textContent="Temario leído sin IA: "+syllabus.units.length+" unidades y "+syllabus.units.reduce((sum,unit)=>sum+unit.topics.length,0)+" temas. Revisa la distribución por parciales y selecciona unidades o temas antes de incorporarlos.";
   setCourseSyllabusProgress(slot,"3/3 · Lectura y clasificación terminadas",100,"Extracción local completa; no se realizó ninguna llamada al modelo.");
  }catch(error){const message="No se pudo procesar el temario: "+syllabusReadError(error);status.textContent=message;setCourseSyllabusProgress(slot,"Lectura detenida",null,message);}
  finally{button.disabled=false;}
