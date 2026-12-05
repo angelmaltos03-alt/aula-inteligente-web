@@ -327,3 +327,8 @@ El generador de exámenes envía a Qwen un contexto compacto: asignatura, clave,
 
 
 El examen también realiza reintentos automáticos cuando el motor detecta que el prompt excede la ventana de contexto: reduce progresivamente la lista de temas y los datos secundarios del programa, conservando los temas prioritarios. La aplicación versiona explícitamente el script para evitar reutilizar una copia anterior en caché.
+
+
+### Selección de temas por parcial, unidad y tema
+
+La lectura del PDF organiza las unidades y sus temas en tres grupos: Primer parcial (S1–S3), Segundo parcial (S4–S7) y Tercer parcial (S8–S11). La distribución sugerida sigue la secuencia de unidades del temario. El docente puede seleccionar o desmarcar todo un parcial, una unidad completa o temas individuales dentro de cada unidad. Las selecciones se reflejan en los contadores y solo los temas seleccionados se incorporan al generador NEMAX o al examen.
