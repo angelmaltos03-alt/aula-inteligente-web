@@ -143,13 +143,13 @@ La propuesta de dosificación es una ayuda para el docente. Debe verificarse con
 Los módulos **Generador de rúbricas / actividades NEMAX** y **Modo examen** incluyen cada uno su propio campo para cargar el PDF del programa o temario de clase. No es necesario abrir primero el módulo general de dosificación.
 
 Al pulsar **Leer PDF del temario**, el sistema:
-1. Extrae texto del PDF con el lector del navegador. Si el documento es escaneado, intenta OCR con los recursos de lectura disponibles.
-2. Identifica denominación de la asignatura, clave, cuatrimestre/semestre y fines de aprendizaje.
-3. Extrae unidades, temas y subtemas, conservando en lo posible su numeración y título.
-4. Recupera actividades bajo conducción académica y actividades independientes.
-5. Extrae los criterios de evaluación del programa y los porcentajes que aparecen en el documento.
-6. Muestra los temas para que el docente pueda seleccionar cuáles se usarán en la actividad o examen.
-7. Envía al generador únicamente los contenidos seleccionados y el texto del temario como contexto de referencia.
+1. Extrae el texto del PDF en el navegador y analiza asignatura, clave, objetivos, unidades, temas y subtemas.
+2. Recupera actividades bajo conducción académica e independientes, además de los criterios de evaluación y sus porcentajes.
+3. Solicita evidencia textual para cada dato administrativo. Asignatura, carrera, academia, docente, cuatrimestre, sección, turno, fecha, lugar, nivel y duración se completan solo si el dato puede respaldarse con el texto fuente; los demás quedan vacíos.
+4. Conserva los fines de aprendizaje originales y propone por separado objetivo general, aprendizaje esperado, objetivo específico y habilidades.
+5. Alinea esas propuestas con el producto esperado que haya seleccionado el docente. El producto no se cambia automáticamente.
+6. Muestra los temas y fragmentos de origen para que el docente pueda revisar la extracción.
+7. Envía al generador los temas seleccionados y el contexto del temario para diseñar la actividad y una rúbrica de 50 puntos.
 
 El ejemplo de programa de **Metrología y Normalización** contiene los datos de asignatura, clave AI-0801, octavo cuatrimestre, fines de aprendizaje, cinco unidades temáticas, actividades de aprendizaje bajo conducción de un académico e independientes, y criterios de evaluación. El lector está diseñado para buscar esas secciones, sin depender de que otro programa use exactamente los mismos títulos.
 
@@ -252,12 +252,12 @@ Esto inicia el servidor definido en `server.js`. La ruta pública de GitHub Page
 
 **Fuentes institucionales del catálogo:** [Inscripción Universidad Presencial – catálogo de 11 carreras y turnos](https://insunte.edu.mx/es/producto/incorporacion-universidad/), [La Institución – oferta por campus](https://insunte.edu.mx/es/la-institucion/), [Ingeniería Industrial y de Sistemas – horarios](https://insunte.edu.mx/es/universidad/ingenieria-industrial-de-sistemas/), [Administración de Empresas – horarios](https://insunte.edu.mx/es/universidad/administracion-empresas/) y [Contaduría Pública – horarios](https://insunte.edu.mx/es/universidad/licenciatura-en-contaduria-publica/).
 
-### 5 de diciembre de 2026 — Extracción automática de ficha de actividad desde el temario
-- Al leer el PDF en el Generador de actividades, AULA intenta completar carrera, cuatrimestre, sección, turno, fecha y lugar de entrega, además de nivel/semestre, únicamente cuando el documento contiene evidencia explícita.
-- Propone duración estimada, producto esperado y complejidad como recomendaciones editables; no los presenta como datos oficiales del temario.
-- Genera varias alternativas derivadas del programa para objetivo general/aprendizaje esperado, objetivo específico y habilidades a desarrollar. El docente puede elegir cada propuesta desde listas y modificar el texto.
-- Los campos que no aparezcan en el PDF permanecen vacíos o conservan el valor que el docente ya haya capturado; no se inventan fechas, lugares ni datos de grupo.
-- La lectura continúa utilizando el motor local configurado en AULA; el PDF debe contener texto legible. Los escaneos requieren OCR compatible.
+### 5 de diciembre de 2026 — Extracción automática de ficha y diseño de actividad desde el temario
+- El lector identifica asignatura, clave, carrera, academia, docente, cuatrimestre/semestre, sección, turno, fecha, lugar, nivel y duración únicamente cuando existe evidencia textual verificable en el PDF. Si no encuentra el dato o no puede respaldarlo con una cita del documento, deja el campo vacío.
+- Los fines de aprendizaje del programa se conservan como fuente. A partir de esos fines, las unidades, temas y actividades, el modelo propone por separado objetivo general, aprendizaje esperado, objetivo específico y habilidades a desarrollar.
+- Las propuestas pedagógicas se adaptan al producto esperado que el docente selecciona (por ejemplo, investigación técnica, estudio de caso, presentación, mapa, proyecto o reporte). El lector no reemplaza el producto seleccionado.
+- El docente puede revisar y escoger las propuestas desde listas, modificarlas y conservar cualquier dato que haya escrito manualmente.
+- La duración no se rellena con un valor por defecto: solo se completa cuando el PDF contiene evidencia de ese dato.
 
 ### 5 de diciembre de 2026 — Carga directa del PDF del temario en Rúbrica y Examen
 - Se confirmó el cargador independiente de PDF dentro del Generador de actividades/rúbricas NEMAX y del Modo examen.
