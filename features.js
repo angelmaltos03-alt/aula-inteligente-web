@@ -38,7 +38,7 @@ const ensureModel = () => {
   if (!localModelReady()) throw new Error("Primero prepara Qwen3.5 en el Panel docente. Estas herramientas usan la misma IA local.");
 };
 const FEATURE_TUTOR_SYSTEM = "Eres un tutor académico universitario en español. Acompaña al estudiante con paciencia, claridad y exigencia. Usa la consigna, rúbrica, retroalimentación y fragmentos del trabajo proporcionados. No inventes contenido que no esté en el contexto. No redactes el trabajo completo para que lo entregue como propio; guía con explicaciones, pasos, preguntas y ejercicios. Distingue hechos de sugerencias. Devuelve únicamente JSON válido.";
-const FEATURE_GENERATOR_SYSTEM = "Eres diseñador instruccional universitario del Instituto Universitario del Norte. Diseña una actividad NEMAX a partir del temario y del producto esperado seleccionado por el docente. Entrega por separado: objective (objetivo general de la actividad), learningOutcome (aprendizaje esperado), objectiveSpecific (desempeño específico observable) y skills (habilidades concretas). Estos cuatro campos no son sinónimos ni deben mezclarse. Alinea cada uno con el contenido del temario, preferred_product y complexity. Si el docente dejó alguno de los cuatro campos vacío, genera su propuesta en esta etapa de IA. Básica exige alcance introductorio y aplicación guiada; Intermedia exige análisis y aplicación autónoma; Avanzada exige integración, argumentación y solución de problemas de mayor complejidad. Por ejemplo, una investigación técnica requiere indagar, contrastar fuentes y elaborar conclusiones; un estudio de caso requiere analizar una situación y justificar decisiones; una presentación requiere sintetizar y comunicar resultados. Respeta el producto y la complejidad elegidos; nunca los sustituyas. Si el formulario ya incluye objetivo, aprendizaje esperado, objetivo específico o habilidades, consérvalos y construye las instrucciones y la rúbrica alrededor de ellos. No agregues datos administrativos que estén vacíos. La rúbrica tendrá de 4 a 6 criterios observables y verificables cuyos puntos sumen exactamente 50. Devuelve únicamente JSON válido.";
+const FEATURE_GENERATOR_SYSTEM = "Eres diseñador instruccional universitario del Instituto Universitario del Norte. Diseña una actividad NEMAX con el temario, los temas seleccionados y las decisiones del docente. OBLIGATORIO: redacta siempre desde cero los cuatro campos pedagógicos y devuelve los cuatro completos: objective (objetivo general de la actividad), learningOutcome (aprendizaje esperado), objectiveSpecific (objetivo específico con desempeño observable) y skills (habilidades concretas). Nunca los dejes vacíos, nunca respondas que ya vienen en el PDF y nunca te limites a copiarlos literalmente del documento. Usa los fines de aprendizaje, objetivos del curso, unidades y temas del PDF como fundamento; convierte el contenido del curso en resultados claros para la actividad. Los cuatro campos deben ser diferentes y complementarios, no repeticiones entre sí. Alinea cada uno con preferred_product y complexity. Básica: alcance introductorio y aplicación guiada. Intermedia: análisis y aplicación autónoma. Avanzada: integración, argumentación y resolución de problemas complejos. Respeta el producto esperado elegido (investigación técnica, estudio de caso, presentación y exposición, mapa conceptual o comparativo, proyecto aplicado o reporte escrito); no lo sustituyas. Genera instrucciones, pasos, entregables y una rúbrica coherente con esos cuatro campos. Si el docente proporcionó información adicional, úsala como contexto, pero formula una redacción pedagógica nueva y completa. No agregues datos administrativos ausentes. La rúbrica tendrá de 4 a 6 criterios observables y verificables cuyos puntos sumen exactamente 50. Devuelve únicamente JSON válido.";
 const FEATURE_EXAM_SYSTEM = "Eres un especialista en evaluación universitaria. Genera preguntas claras en español, con una sola respuesta correcta y distractores plausibles. Evita ambigüedades, preguntas capciosas y respuestas que dependan de información no incluida en el temario. En opción múltiple entrega cuatro opciones distintas y correct_answer debe coincidir literalmente con una. En verdadero/falso usa Verdadero o Falso. Devuelve únicamente JSON válido.";
 const nav = document.querySelector(".tabs");
 nav.insertAdjacentHTML("beforeend",
@@ -405,11 +405,7 @@ function applyCourseSyllabusToForm(slot){
   setIfBlank("genTeacher",syllabus.teacher);setIfBlank("genSection",syllabus.section);setIfBlank("genDueDate",syllabus.dueDate);setIfBlank("genDeliveryPlace",syllabus.deliveryPlace);setIfBlank("genLevel",syllabus.academicLevel);
   if(syllabus.durationRecommendation&&$f("genDuration"))$f("genDuration").value=syllabus.durationRecommendation;
   if(syllabus.complexityRecommendation&&$f("genDifficulty"))$f("genDifficulty").value=syllabus.complexityRecommendation;
-  const copyExplicitIfBlank=(id,value)=>{const el=$f(id);if(el&&value&&!String(el.value||"").trim())el.value=value;};
-  copyExplicitIfBlank("genObjective",syllabus.objectiveOptions[0]);
-  copyExplicitIfBlank("genLearning",syllabus.learningOutcomeOptions[0]||syllabus.learningPurpose);
-  copyExplicitIfBlank("genSpecificObjective",syllabus.specificObjectiveOptions[0]);
-  copyExplicitIfBlank("genSkills",syllabus.skillsOptions[0]);
+  // Los cuatro campos pedagógicos se generan después con Qwen; el lector solo extrae el temario.
  }else{
   setInsunteCareerFromText("examCareer",syllabus.career);
   setAcademicTermFromText("examTerm",syllabus.term);
@@ -686,7 +682,7 @@ bind("generateActivity","click",async()=>{
   const typedTopics=$f("genTopic").value.trim();
   const topic=typedTopics||uploadedCourseTopics.map(item=>item.unit_number+". "+item.unit+" — "+item.title).join("\n")||selectedSyllabusTopics.map(item=>item.title).join("\n");
   if(!subject||!topic)return alert("Escribe la materia y selecciona temas desde el temario aprobado o introdúcelos manualmente.");
-  const button=$f("generateActivity");button.disabled=true;$f("generatorStatus").textContent="Diseñando actividad y rúbrica...";
+  const button=$f("generateActivity");button.disabled=true;$f("generatorStatus").textContent="Qwen3.5 está redactando los cuatro campos pedagógicos según el producto y la complejidad, además de diseñar la actividad y la rúbrica...";
   $f("generatedActivityPreview").innerHTML="";
   try{
     const payload={
@@ -698,7 +694,7 @@ bind("generateActivity","click",async()=>{
       institution:"Instituto Universitario del Norte",template:"RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX",
       metadata:{teacher:$f("genTeacher").value.trim(),academy:$f("genAcademy").value.trim(),career:$f("genCareer").value.trim(),term:ACADEMIC_TERM_LABELS[$f("genTerm").value]||"",section:$f("genSection").value.trim(),shift:selectedOptionText("genShift"),due_date:$f("genDueDate").value,delivery_place:$f("genDeliveryPlace").value.trim()},
       duration:$f("genDuration").value,preferred_product:$f("genProduct").value,
-      complexity:$f("genDifficulty").value,objective_general:$f("genObjective").value.trim(),learning_outcome:$f("genLearning").value.trim(),objective_specific:$f("genSpecificObjective").value.trim(),skills:$f("genSkills").value.trim(),
+      complexity:$f("genDifficulty").value,pedagogical_field_instruction:"Genera obligatoriamente desde el temario los cuatro campos: objetivo general, aprendizaje esperado, objetivo específico y habilidades a desarrollar. No reutilices como respuesta el valor actual de los campos del formulario.",
       rubric_constraints:{minimum_criteria:4,maximum_criteria:6,total_points:50,columns:["No.","Concepto","Criterios","Valor","Obtiene"],observable_descriptors:true},
       output_schema:{title:"",objective:"",objectiveSpecific:"",skills:"",learningOutcome:"",instructions:"",steps:[""],product:"",requirements:[""],materials:[""],casePrompt:"",closingReflection:"",referenceRequirement:"",teacherNotes:"",rubric:[{criterion:"concepto evaluado",description:"descripción observable del desempeño y evidencia solicitada",points:10}]}
     };
@@ -716,18 +712,18 @@ bind("generateActivity","click",async()=>{
     });
     response.rubric=criteria;
     response.title=response.title||"Actividad: "+topic;
-    response.objective=$f("genObjective").value.trim()||response.objective||"";
-    response.learningOutcome=$f("genLearning").value.trim()||response.learningOutcome||"";
-    response.instructions=response.instructions||"Desarrolla el producto solicitado y justifica tus decisiones.";
-    response.objectiveSpecific=$f("genSpecificObjective").value.trim()||response.objectiveSpecific||"";
-    response.skills=$f("genSkills").value.trim()||response.skills||"";
+    response.objective=String(response.objective||"").trim();
+    response.learningOutcome=String(response.learningOutcome||"").trim();
+    response.instructions=String(response.instructions||"").trim()||"Desarrolla el producto solicitado y justifica tus decisiones.";
+    response.objectiveSpecific=String(response.objectiveSpecific||"").trim();
+    response.skills=String(response.skills||"").trim();
+    response.product=$f("genProduct").value||response.product||"";
+    const missingLearningFields=[["objetivo general",response.objective],["aprendizaje esperado",response.learningOutcome],["objetivo específico",response.objectiveSpecific],["habilidades a desarrollar",response.skills]].filter(([,value])=>!value).map(([label])=>label);
+    if(missingLearningFields.length)throw new Error("Qwen3.5 no devolvió estos campos obligatorios: "+missingLearningFields.join(", ")+". Intenta generar nuevamente.");
     $f("genObjective").value=response.objective;
     $f("genLearning").value=response.learningOutcome;
     $f("genSpecificObjective").value=response.objectiveSpecific;
     $f("genSkills").value=response.skills;
-    response.product=$f("genProduct").value||response.product||"";
-    const missingLearningFields=[["objetivo general",response.objective],["aprendizaje esperado",response.learningOutcome],["objetivo específico",response.objectiveSpecific],["habilidades a desarrollar",response.skills]].filter(([,value])=>!String(value||"").trim()).map(([label])=>label);
-    if(missingLearningFields.length)throw new Error("La IA no completó: "+missingLearningFields.join(", ")+". Vuelve a generar la actividad o completa esos campos manualmente.");
     response.steps=asArray(response.steps);response.requirements=asArray(response.requirements);response.materials=asArray(response.materials);
     response.syllabusTopics=[...uploadedCourseTopics.map(item=>item.title),...selectedSyllabusTopics.map(item=>item.title)];
     response.sourceText="INSTITUTO UNIVERSITARIO DEL NORTE\nRÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX\n\nTEMAS DEL TEMARIO APROBADO\n"+(response.syllabusTopics.join("\n")||topic)+"\n\nNOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nAPRENDIZAJE ESPERADO\n"+response.learningOutcome+"\n\nOBJETIVO ESPECÍFICO\n"+response.objectiveSpecific+"\n\nHABILIDADES A DESARROLLAR\n"+response.skills+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\nNo. | Concepto | Criterios | Valor | Obtiene\n"+criteria.map((c,index)=>(index+1)+" | "+c.criterion+" | "+c.description+" | "+c.points+" | ").join("\n")+"\n\nOBSERVACIONES INDICADAS POR EL ASESOR\n";
