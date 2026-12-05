@@ -2657,7 +2657,7 @@ async function requestLocalLLMJson(userPayload,maxTokens=1000,systemPrompt=null)
  try{
   response=await localLLMEngine.chat.completions.create({...request,response_format:{type:"json_object"}});
  }catch(error){
-  const message=syllabusReadError(error);
+  const message=error instanceof Error&&error.message?error.message:(typeof error==="string"&&error.trim()?error:(()=>{try{return JSON.stringify(error)||"Error interno sin mensaje.";}catch(_){return "Error interno sin mensaje.";}})());
   if(!/GrammarMatcherInitError|grammar matcher|Cannot pass non-string|response format/i.test(message))throw error;
   console.warn("El motor local no pudo inicializar el modo JSON restringido. Se reintenta solicitando JSON en el prompt.",error);
   response=await localLLMEngine.chat.completions.create(request);
