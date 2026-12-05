@@ -322,7 +322,7 @@ function renderCourseSyllabusPdfPreview(slot){
   evaluation+
   (slot==="activity"?'<div class="feature-card"><b>Propuestas para la actividad según el producto esperado</b>'+
    '<label>Objetivo general</label><select data-syllabus-choice="objective"><option value="">Selecciona una propuesta</option>'+syllabus.objectiveOptions.map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select>'+
-   '<label>Aprendizaje esperado</label><select data-syllabus-choice="learning"><option value="">Selecciona una propuesta</option>'+[...(syllabus.learningPurpose?[syllabus.learningPurpose]:[]),...syllabus.learningOutcomeOptions].map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select>'+
+   '<label>Aprendizaje esperado</label><select data-syllabus-choice="learning"><option value="">Selecciona una propuesta</option>'+[...syllabus.learningOutcomeOptions,...(syllabus.learningPurpose?[syllabus.learningPurpose]:[])].map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select>'+
    '<label>Objetivo específico</label><select data-syllabus-choice="specific"><option value="">Selecciona una propuesta</option>'+syllabus.specificObjectiveOptions.map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select>'+
    '<label>Habilidades a desarrollar</label><select data-syllabus-choice="skills"><option value="">Selecciona una propuesta</option>'+syllabus.skillsOptions.map((x,i)=>'<option value="'+i+'">'+escapeF(x)+'</option>').join("")+'</select></div>':"")+
   '<button type="button" class="secondary" data-use-course-syllabus="'+slot+'">Usar temas seleccionados en '+(slot==="activity"?"la rúbrica":"el examen")+'</button></div>';
@@ -331,7 +331,7 @@ function renderCourseSyllabusPdfPreview(slot){
  }));
  target.querySelector("[data-use-course-syllabus]")?.addEventListener("click",()=>applyCourseSyllabusToForm(slot));
  target.querySelectorAll("[data-syllabus-choice]").forEach(select=>select.addEventListener("change",()=>{
-  const learningOptions=[...(syllabus.learningPurpose?[syllabus.learningPurpose]:[]),...syllabus.learningOutcomeOptions];
+  const learningOptions=[...syllabus.learningOutcomeOptions,...(syllabus.learningPurpose?[syllabus.learningPurpose]:[])];
   const map={objective:["genObjective",syllabus.objectiveOptions],learning:["genLearning",learningOptions],specific:["genSpecificObjective",syllabus.specificObjectiveOptions],skills:["genSkills",syllabus.skillsOptions]};
   const item=map[select.dataset.syllabusChoice];if(item&&select.value!=="")$f(item[0]).value=item[1][Number(select.value)]||"";
  }));
@@ -404,7 +404,7 @@ async function handleCourseSyllabusPdf(slot){
   featureState.uploadedSyllabi[slot]=syllabus;
   renderCourseSyllabusPdfPreview(slot);
   if(slot==="activity")applyCourseSyllabusToForm(slot);
-  status.textContent=slot==="activity"?"Temario leído. Se cargaron la asignatura y los temas; se propusieron objetivo general, aprendizaje esperado, objetivo específico y habilidades según el producto esperado: "+$f("genProduct").value+". Los datos administrativos no encontrados se dejaron vacíos. Revisa y ajusta las propuestas.":"Temario leído. Se conservaron los datos identificados y los temas del documento.";
+  status.textContent=slot==="activity"?"Temario leído. Se cargaron la asignatura y los temas; se propusieron objetivo general, aprendizaje esperado, objetivo específico y habilidades según el producto esperado: "+$f("genProduct").value+". Los datos administrativos sin evidencia textual se dejaron vacíos. Revisa y ajusta las propuestas.":"Temario leído. Se conservaron los datos identificados y los temas del documento.";
  }catch(error){
   status.textContent="No se pudo procesar el temario: "+syllabusReadError(error);
  }finally{button.disabled=false;}
@@ -687,6 +687,8 @@ bind("generateActivity","click",async()=>{
     response.objectiveSpecific=$f("genSpecificObjective").value.trim()||response.objectiveSpecific||"";
     response.skills=$f("genSkills").value.trim()||response.skills||"";
     response.product=$f("genProduct").value||response.product||"";
+    const missingLearningFields=[["objetivo general",response.objective],["aprendizaje esperado",response.learningOutcome],["objetivo específico",response.objectiveSpecific],["habilidades a desarrollar",response.skills]].filter(([,value])=>!String(value||"").trim()).map(([label])=>label);
+    if(missingLearningFields.length)throw new Error("La IA no completó: "+missingLearningFields.join(", ")+". Vuelve a generar la actividad o completa esos campos manualmente.");
     response.steps=asArray(response.steps);response.requirements=asArray(response.requirements);response.materials=asArray(response.materials);
     response.syllabusTopics=[...uploadedCourseTopics.map(item=>item.title),...selectedSyllabusTopics.map(item=>item.title)];
     response.sourceText="INSTITUTO UNIVERSITARIO DEL NORTE\nRÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX\n\nTEMAS DEL TEMARIO APROBADO\n"+(response.syllabusTopics.join("\n")||topic)+"\n\nNOMBRE DE ACTIVIDAD\n"+response.title+"\n\nOBJETIVO GENERAL\n"+response.objective+"\n\nAPRENDIZAJE ESPERADO\n"+response.learningOutcome+"\n\nOBJETIVO ESPECÍFICO\n"+response.objectiveSpecific+"\n\nHABILIDADES A DESARROLLAR\n"+response.skills+"\n\nINSTRUCCIONES\n"+response.instructions+"\n\nACTIVIDADES A DESARROLLAR\n"+response.steps.join("\n")+"\n\nPRODUCTO / ENTREGABLE\n"+response.product+"\n\nRÚBRICA DE EVALUACIÓN\nNo. | Concepto | Criterios | Valor | Obtiene\n"+criteria.map((c,index)=>(index+1)+" | "+c.criterion+" | "+c.description+" | "+c.points+" | ").join("\n")+"\n\nOBSERVACIONES INDICADAS POR EL ASESOR\n";
