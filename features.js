@@ -153,10 +153,10 @@ async function readCourseSyllabusPdf(file){
  const source=String(extracted).trim();
  const excerpt=source.length>20000?source.slice(0,12000)+"\n\n[Fragmento intermedio omitido]\n\n"+source.slice(-7000):source;
  const payload={
-  task:"Extrae la estructura académica del temario adjunto. No alteres títulos, numeración, secuencia ni porcentajes. Devuelve por separado los datos identificativos, fines de aprendizaje, unidades con temas/subtemas, actividades académicas dirigidas, actividades independientes y criterios de evaluación del programa. Para facilitar su uso, recomienda una distribución tentativa entre tres parciales (P1, P2 y P3) para cada tema; la recomendación debe distinguirse claramente de la estructura original.",
+  task:"Extrae la estructura académica del temario adjunto. No alteres títulos, numeración, secuencia ni porcentajes. Identifica carrera, cuatrimestre, sección, turno, nivel/semestre y fecha o lugar de entrega SOLO si aparecen explícitamente. Propón duración, producto esperado y complejidad como recomendaciones editables coherentes con el temario. Genera varias opciones concretas y distintas de objetivo general/aprendizaje esperado, objetivo específico y habilidades a desarrollar, siempre derivadas del contenido. Separa datos explícitos y recomendaciones inferidas. Recomienda una distribución tentativa entre P1, P2 y P3, distinguiéndola del contenido original.",
   source_file:file.name,source_text:excerpt,
   output_schema:{
-   subject:"",course_code:"",academic_level:"",term:"",learning_purpose:"",
+   subject:"",course_code:"",career:"",academic_level:"",term:"",section:"",shift:"",due_date:"",delivery_place:"",duration_recommendation:"",product_recommendation:"",complexity_recommendation:"",learning_purpose:"",objective_options:[""],specific_objective_options:[""],skills_options:[""],
    units:[{number:"1",title:"",topics:[{title:"1.1 Fundamentos",description:"",source_evidence:"",suggested_partial:1}]}],
    guided_activities:[""],independent_activities:[""],
    course_assessment_criteria:[{name:"",weight_percent:null,source_evidence:""}],
@@ -178,6 +178,9 @@ async function readCourseSyllabusPdf(file){
  if(!flatTopics.length)throw new Error("No se identificaron unidades o temas. Comprueba que el PDF sea el programa/temario de la asignatura.");
  return {
   fileName:file.name,sourceText:source,sourceExcerpt:excerpt,
+  career:String(parsed.career||""),section:String(parsed.section||""),shift:String(parsed.shift||""),dueDate:String(parsed.due_date||""),deliveryPlace:String(parsed.delivery_place||""),
+  durationRecommendation:String(parsed.duration_recommendation||""),productRecommendation:String(parsed.product_recommendation||""),complexityRecommendation:String(parsed.complexity_recommendation||""),
+  objectiveOptions:asArray(parsed.objective_options).map(String).filter(Boolean),specificObjectiveOptions:asArray(parsed.specific_objective_options).map(String).filter(Boolean),skillsOptions:asArray(parsed.skills_options).map(String).filter(Boolean),
   subject:String(parsed.subject||""),courseCode:String(parsed.course_code||""),
   academicLevel:String(parsed.academic_level||""),term:String(parsed.term||""),
   learningPurpose:String(parsed.learning_purpose||""),
@@ -242,14 +245,20 @@ function applyCourseSyllabusToForm(slot){
  $f(prefix+"Topic").value=topicText;
  if(!$f(prefix+"Subject").value.trim()&&syllabus.subject)$f(prefix+"Subject").value=syllabus.subject;
  if(slot==="activity"){
-  if(!$f("genLevel").value.trim()&&syllabus.academicLevel)$f("genLevel").value=syllabus.academicLevel;
+  const setIfBlank=(id,value)=>{const el=$f(id);if(el&&value&&!el.value.trim())el.value=value;};
+  setIfBlank("genCareer",syllabus.career);setIfBlank("genTerm",syllabus.term);setIfBlank("genSection",syllabus.section);setIfBlank("genShift",syllabus.shift);setIfBlank("genDueDate",syllabus.dueDate);setIfBlank("genDeliveryPlace",syllabus.deliveryPlace);setIfBlank("genLevel",syllabus.academicLevel);
+  if(syllabus.durationRecommendation&&$f("genDuration"))$f("genDuration").value=syllabus.durationRecommendation;
+  if(syllabus.productRecommendation&&$f("genProduct"))$f("genProduct").value=syllabus.productRecommendation;
+  if(syllabus.complexityRecommendation&&$f("genDifficulty"))$f("genDifficulty").value=syllabus.complexityRecommendation;
   if(!$f("genLearning").value.trim()&&syllabus.learningPurpose)$f("genLearning").value=syllabus.learningPurpose;
+  if(!$f("genSpecificObjective").value.trim()&&syllabus.specificObjectiveOptions[0])$f("genSpecificObjective").value=syllabus.specificObjectiveOptions[0];
+  if(!$f("genSkills").value.trim()&&syllabus.skillsOptions[0])$f("genSkills").value=syllabus.skillsOptions[0];
  }else{
   if(!$f("examTerm").value.trim()&&syllabus.term)$f("examTerm").value=syllabus.term;
  }
  $f(prefix+"CourseSyllabusStatus").textContent=topics.length+" temas incorporados desde "+syllabus.fileName+".";
 }
-async async function handleCourseSyllabusPdf(slot){
+async function handleCourseSyllabusPdf(slot){
  const prefix=slot==="activity"?"gen":"exam";
  const file=$f(prefix+"CourseSyllabusPdf").files?.[0];
  const button=$f(slot==="activity"?"readGenCourseSyllabus":"readExamCourseSyllabus");
