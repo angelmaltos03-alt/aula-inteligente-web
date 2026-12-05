@@ -145,6 +145,17 @@ bind("loadGenSyllabus","click",()=>loadSyllabusIntoField("genTopic","genPartial"
 bind("loadExamSyllabus","click",()=>loadSyllabusIntoField("examTopic","examPartial","examSyllabusStatus"));
 
 const COURSE_SYLLABUS_SYSTEM="Eres un lector académico experto de programas de asignatura universitarios. Extrae únicamente información que aparezca en el documento. Conserva la numeración, títulos, temas y subtemas originales. Identifica denominación de la asignatura, clave, cuatrimestre/semestre, fines de aprendizaje, temas y subtemas, actividades bajo conducción académica, actividades independientes y criterios de evaluación con sus porcentajes tal como aparecen. No inventes información ausente. Para cada tema/subtema incluye un fragmento textual breve de origen. Además propone, solo como recomendación docente y sin afirmar que el documento lo establece, un parcial sugerido del 1 al 3 para cada tema, procurando una distribución razonable. Devuelve únicamente JSON válido.";
+function syllabusReadError(error){
+ if(error instanceof Error&&error.message)return error.message;
+ if(typeof error==="string"&&error.trim())return error;
+ if(error&&typeof error==="object"){
+  const fields=["name","message","reason","details","status","statusText"];
+  const details=fields.filter(key=>error[key]!==undefined&&error[key]!==null).map(key=>key+": "+String(error[key]));
+  if(details.length)return details.join(" · ");
+  try{return JSON.stringify(error);}catch(_){}
+ }
+ return "Error interno sin mensaje. Comprueba si el PDF está protegido, dañado o vacío; intenta volver a exportarlo como PDF.";
+}
 async function readCourseSyllabusPdf(file){
  if(!file)throw new Error("Selecciona el PDF del temario.");
  if((file.name.split(".").pop()||"").toLowerCase()!=="pdf"&&file.type!=="application/pdf")throw new Error("Este cargador acepta PDF. Convierte el archivo a PDF antes de subirlo.");
