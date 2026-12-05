@@ -353,10 +353,12 @@ function applyCourseSyllabusToForm(slot){
  if(!$f(prefix+"Subject").value.trim()&&syllabus.subject)$f(prefix+"Subject").value=syllabus.subject;
  if(slot==="activity"){
   const setIfBlank=(id,value)=>{const el=$f(id);if(el&&value&&!String(el.value||"").trim())el.value=value;};
-  setInsunteCareerFromText("genCareer",syllabus.career);\n  const detectedAcademy=academyForCareer($f("genCareer").value);if(detectedAcademy)$f("genAcademy").value=detectedAcademy;\n  populateInsunteCareerSelect("genCareer","genShift","genAcademy");
+  setInsunteCareerFromText("genCareer",syllabus.career);
+  const detectedAcademy=academyForCareer($f("genCareer").value);if(detectedAcademy)$f("genAcademy").value=detectedAcademy;
+  populateInsunteCareerSelect("genCareer","genShift","genAcademy");
   setAcademicTermFromText("genTerm",syllabus.term);
   setShiftFromText("genShift",syllabus.shift);
-  populateInsunteCareerSelect("genCareer","genShift");
+  populateInsunteCareerSelect("genCareer","genShift","genAcademy");
   setIfBlank("genSection",syllabus.section);setIfBlank("genDueDate",syllabus.dueDate);setIfBlank("genDeliveryPlace",syllabus.deliveryPlace);setIfBlank("genLevel",syllabus.academicLevel);
   if(syllabus.durationRecommendation&&$f("genDuration"))$f("genDuration").value=syllabus.durationRecommendation;
   if(syllabus.productRecommendation&&$f("genProduct"))$f("genProduct").value=syllabus.productRecommendation;
