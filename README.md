@@ -244,15 +244,9 @@ Esto inicia el servidor definido en `server.js`. La ruta pública de GitHub Page
 - El service worker pasa a `aula-shell-v3`, elimina cachés anteriores y usa red primero para HTML, JavaScript, CSS y manifiesto, evitando que una versión vieja del lector permanezca activa.
 - El registro del service worker usa `updateViaCache: "none"` para solicitar una versión actualizada de sus recursos.
 - En el Generador NEMAX y en Modo examen, Carrera y Cuatrimestre ahora son selectores. El cuatrimestre ofrece del 1.º al 9.º.
-- El Turno ahora se selecciona como Ejecutivo Sabatino o Ejecutivo Dominical. Los selectores de carrera usan el catálogo publicado para el campus Torreón:
-  - Derecho
-  - Administración de Empresas
-  - Contaduría Pública
-  - Negocios Internacionales
-  - Psicología Humanista
-  - Ingeniería Industrial y de Sistemas
-  - Ingeniería Industrial en Manufactura
-- La oferta web institucional lista estas carreras para Torreón bajo sistema escolarizado y mixto; las páginas de programa muestran los horarios Ejecutivo Sabatino y Ejecutivo Dominical. El sitio no publica una matriz distinta de carreras por día, por lo que ambos selectores utilizan el mismo catálogo y se debe confirmar disponibilidad de inscripción con Control Escolar.
+- El Turno se selecciona como Ejecutivo Sabatino o Ejecutivo Dominical. Ambos selectores comparten el catálogo institucional general de 11 programas universitarios: Administración de Empresas, Arquitectura, Ciencias de la Comunicación, Contaduría Pública, Criminología, Derecho, Ingeniería Industrial Administrador, Ingeniería Industrial en Manufactura, Ingeniería Industrial y de Sistemas, Negocios Internacionales y Psicología Humanista.
+- La página oficial de inscripción enumera los 11 programas y ofrece los turnos Ejecutivo Dominical y Ejecutivo Sabatino. La página institucional de campus Torreón presenta una oferta más acotada; por eso la interfaz identifica el catálogo como institucional general y advierte que la apertura de cada programa por campus y modalidad debe confirmarse con Control Escolar. No se debe interpretar el selector como garantía de grupo abierto.
+- El selector de cuatrimestre de asistencia manual y sus validaciones admiten del 1.º al 9.º cuatrimestre, igual que los selectores de generación de rúbricas y exámenes.
 - Cuando el PDF contiene un cuatrimestre escrito como ordinal (por ejemplo, "OCTAVO CUATRIMESTRE"), AULA intenta convertirlo al número correspondiente. No inventa la carrera si el documento no la identifica; el docente debe seleccionarla.
 - Se validó el PDF de ejemplo `METROLOGÍA Y NORMALIZACIÓN.pdf`: PDF 1.7, tres páginas, sin contraseña y con texto seleccionable. Su encabezado identifica el octavo cuatrimestre y la clave AI-0801.
 
