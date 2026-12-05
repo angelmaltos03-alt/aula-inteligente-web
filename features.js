@@ -72,9 +72,9 @@ const featureMarkup = [
 '<div class="fields"><div class="field"><label for="genSubject">Asignatura</label><input id="genSubject" placeholder="Ej. Desarrollo Organizacional"></div><div class="field"><label for="genTopic">Temas / unidades de la actividad</label><textarea id="genTopic" rows="2" placeholder="Carga los temas del parcial aprobado o escribe los temas."></textarea></div>',
 '<div class="field"><label for="genPartial">Parcial de referencia</label><select id="genPartial"><option value="0">Temario completo</option><option value="1">Primer parcial · S1–S3</option><option value="2">Segundo parcial · S4–S7</option><option value="3">Tercer parcial · S8–S11</option></select></div><div class="field"><button type="button" class="secondary" id="loadGenSyllabus">Cargar temas aprobados del parcial</button><span class="muted" id="genSyllabusStatus"></span></div>',
 '<div class="field wide"><label for="genCourseSyllabusPdf">PDF del temario de clase (para esta actividad/rúbrica)</label><input id="genCourseSyllabusPdf" type="file" accept=".pdf,application/pdf"><button type="button" class="secondary" id="readGenCourseSyllabus">Leer PDF del temario</button><span class="muted" id="genCourseSyllabusStatus">Sube el programa de la asignatura, antología o temario en PDF. Se extraerán unidades, objetivos y actividades.</span><div id="genCourseSyllabusPreview"></div></div>',
-'<div class="field"><label for="genTeacher">Docente</label><input id="genTeacher" placeholder="Nombre del docente"></div><div class="field"><label for="genAcademy">Academia</label><input id="genAcademy" value="INGENIERÍA"></div>',
+'<div class="field"><label for="genTeacher">Docente</label><input id="genTeacher" placeholder="Nombre del docente"></div><div class="field"><label for="genAcademy">Academia</label><select id="genAcademy"><option value="">Selecciona academia</option><option value="Ciencias Económico-Administrativas">Ciencias Económico-Administrativas</option><option value="Ciencias Sociales y Humanidades">Ciencias Sociales y Humanidades</option><option value="Arquitectura y Diseño">Arquitectura y Diseño</option><option value="Ingenierías y Tecnología">Ingenierías y Tecnología</option></select></div>',
 '<div class="field"><label for="genCareer">Carrera INSUNTE</label><select id="genCareer"><option value="">Selecciona carrera</option></select></div><div class="field"><label for="genTerm">Cuatrimestre</label><select id="genTerm"><option value="">Selecciona cuatrimestre</option><option value="1">1.º Cuatrimestre</option><option value="2">2.º Cuatrimestre</option><option value="3">3.º Cuatrimestre</option><option value="4">4.º Cuatrimestre</option><option value="5">5.º Cuatrimestre</option><option value="6">6.º Cuatrimestre</option><option value="7">7.º Cuatrimestre</option><option value="8">8.º Cuatrimestre</option><option value="9">9.º Cuatrimestre</option></select></div>',
-'<div class="field"><label for="genSection">Sección</label><input id="genSection" placeholder="Ej. A"></div><div class="field"><label for="genShift">Turno</label><select id="genShift"><option value="">Selecciona modalidad</option><option value="sabatino">Ejecutivo Sabatino</option><option value="dominical">Ejecutivo Dominical</option></select><small class="muted">Catálogo institucional de 11 programas. La apertura por campus y modalidad debe confirmarse con Control Escolar.</small></div>',
+'<div class="field"><label for="genSection">Sección</label><select id="genSection"><option value="">Selecciona sección</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option></select></div><div class="field"><label for="genShift">Turno</label><select id="genShift"><option value="">Selecciona modalidad</option><option value="sabatino">Ejecutivo Sabatino</option><option value="dominical">Ejecutivo Dominical</option></select><small class="muted">Catálogo institucional de 11 programas. La apertura por campus y modalidad debe confirmarse con Control Escolar.</small></div>',
 '<div class="field"><label for="genDueDate">Fecha de entrega</label><input id="genDueDate" type="date"></div><div class="field"><label for="genDeliveryPlace">Lugar de entrega</label><input id="genDeliveryPlace" placeholder="Ej. Plataforma / aula"></div>',
 '<div class="field"><label for="genLevel">Nivel / semestre</label><input id="genLevel" placeholder="Ej. Licenciatura, 4.º semestre"></div><div class="field"><label for="genDuration">Duración estimada</label><select id="genDuration"><option>60 minutos</option><option selected>90 minutos</option><option>2 horas</option><option>Una semana</option><option>Dos semanas</option></select></div>',
 '<div class="field"><label for="genProduct">Producto esperado</label><select id="genProduct"><option>Investigación técnica</option><option>Estudio de caso</option><option>Presentación y exposición</option><option>Mapa conceptual o comparativo</option><option>Proyecto aplicado</option><option>Reporte escrito</option></select></div><div class="field"><label for="genDifficulty">Complejidad</label><select id="genDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div>',
@@ -161,12 +161,24 @@ function setShiftFromText(id,value){
  if(/\b(sabatino|sabado|sabatina)\b/.test(text))element.value="sabatino";
  else if(/\b(dominical|domingo)\b/.test(text))element.value="dominical";
 }
-function populateInsunteCareerSelect(careerId,shiftId){
+const INSUNTE_ACADEMY_CAREERS={
+ "Ciencias Económico-Administrativas":["Administración de Empresas","Contaduría Pública","Negocios Internacionales"],
+ "Ciencias Sociales y Humanidades":["Ciencias de la Comunicación","Criminología","Derecho","Psicología Humanista"],
+ "Arquitectura y Diseño":["Arquitectura"],
+ "Ingenierías y Tecnología":["Ingeniería Industrial Administrador","Ingeniería Industrial en Manufactura","Ingeniería Industrial y de Sistemas"]
+};
+function academyForCareer(career){
+ return Object.keys(INSUNTE_ACADEMY_CAREERS).find(academy=>INSUNTE_ACADEMY_CAREERS[academy].includes(career))||"";
+}
+function populateInsunteCareerSelect(careerId,shiftId,academyId){
  const select=$f(careerId);if(!select)return;
  const current=select.value,shift=$f(shiftId)?.value||"";
- const careers=shift?INSUNTE_CAREERS_BY_SHIFT[shift]:INSUNTE_CAREERS_BY_SHIFT.sabatino;
+ const academy=$f(academyId)?.value||"";
+ const shiftCareers=INSUNTE_CAREERS_BY_SHIFT[shift]||INSUNTE_CAREERS_BY_SHIFT.sabatino;
+ const careers=shiftCareers.filter(name=>!academy||INSUNTE_ACADEMY_CAREERS[academy]?.includes(name));
  select.innerHTML='<option value="">Selecciona carrera</option>'+careers.map(name=>'<option value="'+escapeF(name)+'">'+escapeF(name)+'</option>').join("");
  if(careers.includes(current))select.value=current;
+ else select.value="";
 }
 function setInsunteCareerFromText(id,value){
  const select=$f(id);if(!select||select.value||!value)return;
@@ -189,9 +201,14 @@ function setInsunteCareerFromText(id,value){
  else if(String(value).trim()&&!["ingenieria","licenciatura","universidad","insunte"].includes(text)){select.add(new Option(String(value),String(value)));select.value=String(value);}
 }
 function initializeInsunteAcademicSelectors(){
- populateInsunteCareerSelect("genCareer","genShift");
+ populateInsunteCareerSelect("genCareer","genShift","genAcademy");
  populateInsunteCareerSelect("examCareer","examShift");
- bind("genShift","change",()=>populateInsunteCareerSelect("genCareer","genShift"));
+ bind("genAcademy","change",()=>populateInsunteCareerSelect("genCareer","genShift","genAcademy"));
+ bind("genShift","change",()=>populateInsunteCareerSelect("genCareer","genShift","genAcademy"));
+ bind("genCareer","change",()=>{
+  const academy=academyForCareer($f("genCareer").value);
+  if(academy)$f("genAcademy").value=academy;
+ });
  bind("examShift","change",()=>populateInsunteCareerSelect("examCareer","examShift"));
 }
 initializeInsunteAcademicSelectors();
@@ -336,7 +353,7 @@ function applyCourseSyllabusToForm(slot){
  if(!$f(prefix+"Subject").value.trim()&&syllabus.subject)$f(prefix+"Subject").value=syllabus.subject;
  if(slot==="activity"){
   const setIfBlank=(id,value)=>{const el=$f(id);if(el&&value&&!String(el.value||"").trim())el.value=value;};
-  setInsunteCareerFromText("genCareer",syllabus.career);
+  setInsunteCareerFromText("genCareer",syllabus.career);\n  const detectedAcademy=academyForCareer($f("genCareer").value);if(detectedAcademy)$f("genAcademy").value=detectedAcademy;\n  populateInsunteCareerSelect("genCareer","genShift","genAcademy");
   setAcademicTermFromText("genTerm",syllabus.term);
   setShiftFromText("genShift",syllabus.shift);
   populateInsunteCareerSelect("genCareer","genShift");
