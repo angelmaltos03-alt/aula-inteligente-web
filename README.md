@@ -306,3 +306,11 @@ AULA es una herramienta de apoyo, no sustituye la revisión del docente. El doce
 **Publicación:** GitHub Pages  
 **Motor de IA local:** Qwen3.5 / WebLLM / WebGPU  
 **Datos académicos:** sesión temporal en el navegador
+
+## Lectura local de temarios y generación de actividades con IA
+
+El botón **Leer PDF del temario** extrae y organiza texto, unidades, temas, clave de asignatura, cuatrimestre, fines de aprendizaje, objetivos y actividades mediante reglas ejecutadas dentro del navegador. Esta etapa no llama a Qwen3.5 ni requiere preparar el modelo. PDF.js conserva los saltos de línea del documento para mejorar la identificación de títulos, unidades y subtemas. Los datos administrativos o pedagógicos que no aparecen expresamente en el documento se mantienen vacíos; no se inventan ni se completan por inferencia.
+
+El docente selecciona **Producto esperado** y **Complejidad** en el formulario. Al pulsar **Generar actividad con IA local**, Qwen3.5 utiliza esos valores, los temas detectados y el texto del temario para redactar los campos que falten: objetivo general, aprendizaje esperado, objetivo específico y habilidades. También diseña instrucciones y una rúbrica de 4 a 6 criterios que suman 50 puntos. Los objetivos escritos expresamente en el PDF y los textos que el docente haya capturado se conservan como referencia para la generación.
+
+La barra porcentual del lector muestra el avance de extracción por páginas, OCR cuando sea necesario y clasificación local; no representa una estimación de tiempo restante.
