@@ -998,13 +998,13 @@ function examOutputTokenBudget(payload,questionCount){
 }
 function parseExamJsonResponse(raw){
  const cleaned=String(raw||"")
-  .replace(/<think>[\\s\\S]*?<\\/think>/gi,"")
-  .replace(/\\x60{3}(?:json)?/gi,"")
-  .replace(/\\uFEFF/g,"")
+  .replace(/<think>[\s\S]*?<\/think>/gi,"")
+  .replace(/\x60{3}(?:json)?/gi,"")
+  .replace(/\uFEFF/g,"")
   .trim();
  const parseCandidate=value=>{
   try{return JSON.parse(value);}catch(_){}
-  const repaired=value.replace(/,\\s*([}\\]])/g,"$1");
+  const repaired=value.replace(/,\s*([}\]])/g,"$1");
   try{return JSON.parse(repaired);}catch(_){return null;}
  };
  const candidates=[];
@@ -1015,7 +1015,7 @@ function parseExamJsonResponse(raw){
    const char=cleaned[pos];
    if(inString){
     if(escaped)escaped=false;
-    else if(char==="\\\\")escaped=true;
+    else if(char==="\\")escaped=true;
     else if(char==='"')inString=false;
     continue;
    }
