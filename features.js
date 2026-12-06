@@ -996,6 +996,51 @@ function examOutputTokenBudget(payload,questionCount){
  }
  return Math.max(650,Math.min(desiredTokens,availableTokens));
 }
+async function requestLocalExamJson(payload,maxTokens){
+ if(!localLLMEngine)throw new Error("Primero prepara el modelo Qwen3.5 en el Panel docente.");
+ const messages=[
+  {role:"system",content:FEATURE_EXAM_SYSTEM+" Responde inmediatamente, sin razonamiento visible ni análisis previo. Devuelve únicamente el objeto JSON solicitado."},
+  {role:"user",content:JSON.stringify(payload)}
+ ];
+ const baseRequest={
+  messages,temperature:0.1,top_p:0.85,max_tokens:maxTokens,
+  stream:true,stream_options:{include_usage:true},
+  extra_body:{enable_thinking:false}
+ };
+ const status=$f("examStatus");
+ const runStream=async(useJsonMode)=>{
+  const request=useJsonMode?{...baseRequest,response_format:{type:"json_object"}}:baseRequest;
+  const chunks=await localLLMEngine.chat.completions.create(request);
+  let raw="",lastPaint=0;
+  for await(const chunk of chunks){
+   const delta=chunk?.choices?.[0]?.delta?.content;
+   if(typeof delta==="string"&&delta){
+    raw+=delta;
+    if(status&&(raw.length-lastPaint>=45||raw.length<45)){
+     status.textContent="Qwen está generando el examen · "+raw.length+" caracteres recibidos...";
+     lastPaint=raw.length;
+    }
+   }
+  }
+  if(!raw.trim())throw new Error("Qwen terminó la generación sin devolver texto. Comprueba que el modelo siga preparado e inténtalo otra vez.");
+  try{return parseLocalJson(raw);}
+  catch(error){throw new Error("Qwen terminó, pero la respuesta no llegó como JSON completo: "+describeLocalLLMError(error)+" · Recibidos: "+raw.length+" caracteres.");}
+ };
+ try{
+  if(status)status.textContent="Iniciando generación en GPU · razonamiento interno desactivado...";
+  try{
+   return await runStream(true);
+  }catch(error){
+   const message=describeLocalLLMError(error);
+   if(!/GrammarMatcherInitError|grammar matcher|Cannot pass non-string|response format/i.test(message))throw error;
+   if(status)status.textContent="Reintentando transmisión sin formato JSON restringido...";
+   console.warn("Qwen no pudo inicializar el formato JSON restringido; se reintenta con validación JSON local.",error);
+   return await runStream(false);
+  }
+ }catch(error){
+  throw new Error("Falló la generación del examen con Qwen local: "+describeLocalLLMError(error));
+ }
+}
 async function requestExamJsonWithFallback(payload,questionCount){
  const base=payload.course_context||{};
  const attempts=[
@@ -1009,7 +1054,7 @@ async function requestExamJsonWithFallback(payload,questionCount){
   try{
    if(index>0)$("examStatus").textContent="Ajustando el contexto del temario para la ventana de Qwen (intento "+(index+1)+"/"+attempts.length+")...";
    const maxTokens=examOutputTokenBudget(attempts[index],questionCount);
-   return await requestLocalLLMJson(attempts[index],maxTokens,FEATURE_EXAM_SYSTEM);
+   return await requestLocalExamJson(attempts[index],maxTokens);
   }catch(error){
    lastError=error;
    const message=describeLocalLLMError(error);
@@ -1029,7 +1074,7 @@ bind("generateExam","click",async()=>{
   const topic=typedTopics||uploadedCourseTopics.map(item=>item.unit_number+". "+item.unit+" — "+item.title).join("\n")||selectedSyllabusTopics.map(item=>item.title).join("\n");
   if(!subject||!topic)return alert("Escribe los temas o cárgalos desde la dosificación aprobada.");
   const button=$f("generateExam");button.disabled=true;
-  $f("examStatus").textContent="Generando examen ordinario y verificando reactivos...";
+  $f("examStatus").textContent="Preparando el examen · Qwen 3.5 en modo rápido, sin razonamiento interno...";
   try{
     const requestedType=$f("examType").value;
     const count=Number($f("examCount").value)||8;
