@@ -347,3 +347,8 @@ La lectura del PDF organiza las unidades y sus temas en tres grupos: Primer parc
 ### Recuperación de respuesta JSON del examen
 - El lector de exámenes extrae objetos JSON completos aunque Qwen añada texto fuera del objeto o más de un bloque de respuesta.
 - Corrige comas finales accidentales y solo acepta el objeto que contiene la lista de preguntas; la limpieza y validación de reactivos permanece activa.
+
+### Reparación de JSON incompleto en exámenes
+- Si Qwen termina un examen con llaves o corchetes de cierre faltantes, el parser intenta equilibrar la estructura JSON antes de procesarla.
+- Si el objeto raíz no puede recuperarse, rescata los reactivos individuales completos que sí incluyan pregunta, opciones y respuesta correcta.
+- Los reactivos rescatados pasan por la limpieza y el mínimo de preguntas válidas antes de mostrarse.
