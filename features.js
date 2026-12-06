@@ -953,7 +953,6 @@ async function exportWordFromElement(elementId,fileName,documentTitle){
     const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("No se pudo preparar el logotipo."));reader.readAsDataURL(blob);
    });
    body=body.replace(originalSrc,String(dataUrl));
-  });
   body=body.replace(image.getAttribute("src"),String(dataUrl));
  }
  const html='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><title>'+escapeF(documentTitle)+'</title><style>'+css+'</style></head><body>'+body+'</body></html>';
