@@ -338,3 +338,8 @@ La lectura del PDF organiza las unidades y sus temas en tres grupos: Primer parc
 - La segunda oportunidad puede generarse después. Si se conserva el mismo tema y asignatura en la sesión, el generador usa la primera como referencia para evitar reactivos repetidos.
 - El modo **Ágil** reduce el texto de las preguntas, opciones y explicaciones, y ajusta el presupuesto de salida del modelo local. El modo **Detallado** conserva explicaciones más amplias.
 - Las versiones A y B siguen creándose localmente mediante mezcla de reactivos y opciones, sin una segunda inferencia de IA.
+
+### Generación de exámenes con respuesta progresiva
+- El generador usa la API de chat de WebLLM en modo streaming y actualiza el estado conforme recibe texto.
+- Para Qwen3.5 desactiva el razonamiento interno durante la generación de reactivos, ya que el examen requiere salida estructurada y directa.
+- Mantiene el formato JSON restringido cuando está disponible y conserva una alternativa con validación JSON local si el motor no puede iniciar el grammar matcher.
