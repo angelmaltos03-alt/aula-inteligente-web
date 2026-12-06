@@ -357,3 +357,15 @@ La lectura del PDF organiza las unidades y sus temas en tres grupos: Primer parc
 - El generador NEMAX permite descargar la rúbrica de actividad como archivo DOCX editable, conservando su estructura de tablas.
 - El generador de exámenes permite descargar la versión y oportunidad seleccionadas como DOCX editable, con el encabezado institucional y los logotipos originales.
 - La exportación se realiza en el navegador; requiere conexión para cargar JSZip si todavía no está en caché.
+
+
+## Actualización del módulo Temario y dosificación — diciembre de 2026
+
+El módulo ahora organiza el contenido extraído localmente, sin esperar una inferencia de Qwen3.5. La propuesta cubre cuatro meses con una sesión semanal:
+- Sin fecha de inicio: 16 sesiones estimadas, cuatro por mes.
+- Con fecha de inicio: calcula las sesiones semanales reales dentro del periodo de cuatro meses.
+- El día puede configurarse como sábado, domingo o una vez por semana con día flexible.
+- El contenido extraído se distribuye en orden entre las sesiones. La aprobación se bloquea si se desmarca alguna sesión, para evitar aprobar una dosificación incompleta.
+- Se puede mover una sesión entre los tres parciales y exportar la propuesta completa en CSV.
+
+La extracción del archivo sigue dependiendo del lector de cada formato y de la disponibilidad de sus bibliotecas/OCR. El análisis y la distribución de los contenidos, una vez extraído el texto, son locales y no requieren preparar Qwen3.5.
