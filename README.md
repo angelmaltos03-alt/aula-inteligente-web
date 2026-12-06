@@ -352,3 +352,8 @@ La lectura del PDF organiza las unidades y sus temas en tres grupos: Primer parc
 - Si Qwen termina un examen con llaves o corchetes de cierre faltantes, el parser intenta equilibrar la estructura JSON antes de procesarla.
 - Si el objeto raíz no puede recuperarse, rescata los reactivos individuales completos que sí incluyan pregunta, opciones y respuesta correcta.
 - Los reactivos rescatados pasan por la limpieza y el mínimo de preguntas válidas antes de mostrarse.
+
+### Exportación editable a Word
+- El generador NEMAX permite descargar la rúbrica de actividad como archivo DOCX editable, conservando su estructura de tablas.
+- El generador de exámenes permite descargar la versión y oportunidad seleccionadas como DOCX editable, con el encabezado institucional y los logotipos originales.
+- La exportación se realiza en el navegador; requiere conexión para cargar JSZip si todavía no está en caché.
