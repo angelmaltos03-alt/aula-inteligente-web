@@ -936,7 +936,7 @@ function renderExam(){
     const opts=question.options.map((option,oi)=>'<div class="exam-option">'+String.fromCharCode(65+oi)+') '+escapeF(option)+'</div>').join("");
     return '<div class="exam-question"><div class="exam-question-title">'+(index+1)+'. '+escapeF(question.question)+'</div><div class="exam-options">'+opts+'</div></div>';
   }).join("");
-  const logo='<img class="exam-official-logo" src="data:image/jpeg;base64,LOGO_BASE64_PLACEHOLDER" alt="Logotipos institucionales INSUNTE y Torreón">';
+  const logo='<img class="exam-official-logo" src="assets/insunte-torreon-header.jpg" alt="Logotipos institucionales INSUNTE y Torreón">';
   const examType=(meta.examType||"EXAMEN ORDINARIO")+" – "+opportunityLabel.toUpperCase();
   const period=meta.period||"____________________________";
   const group=meta.group||"________________";
