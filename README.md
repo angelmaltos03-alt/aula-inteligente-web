@@ -343,3 +343,7 @@ La lectura del PDF organiza las unidades y sus temas en tres grupos: Primer parc
 - El generador usa la API de chat de WebLLM en modo streaming y actualiza el estado conforme recibe texto.
 - Para Qwen3.5 desactiva el razonamiento interno durante la generación de reactivos, ya que el examen requiere salida estructurada y directa.
 - Mantiene el formato JSON restringido cuando está disponible y conserva una alternativa con validación JSON local si el motor no puede iniciar el grammar matcher.
+
+### Recuperación de respuesta JSON del examen
+- El lector de exámenes extrae objetos JSON completos aunque Qwen añada texto fuera del objeto o más de un bloque de respuesta.
+- Corrige comas finales accidentales y solo acepta el objeto que contiene la lista de preguntas; la limpieza y validación de reactivos permanece activa.
