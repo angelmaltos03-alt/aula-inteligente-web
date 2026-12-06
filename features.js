@@ -996,6 +996,52 @@ function examOutputTokenBudget(payload,questionCount){
  }
  return Math.max(650,Math.min(desiredTokens,availableTokens));
 }
+function parseExamJsonResponse(raw){
+ const cleaned=String(raw||"")
+  .replace(/<think>[\\s\\S]*?<\\/think>/gi,"")
+  .replace(/\\x60{3}(?:json)?/gi,"")
+  .replace(/\\uFEFF/g,"")
+  .trim();
+ const parseCandidate=value=>{
+  try{return JSON.parse(value);}catch(_){}
+  const repaired=value.replace(/,\\s*([}\\]])/g,"$1");
+  try{return JSON.parse(repaired);}catch(_){return null;}
+ };
+ const candidates=[];
+ for(let start=0;start<cleaned.length;start++){
+  if(cleaned[start]!=="{")continue;
+  let depth=0,inString=false,escaped=false;
+  for(let pos=start;pos<cleaned.length;pos++){
+   const char=cleaned[pos];
+   if(inString){
+    if(escaped)escaped=false;
+    else if(char==="\\\\")escaped=true;
+    else if(char==='"')inString=false;
+    continue;
+   }
+   if(char==='"'){inString=true;continue;}
+   if(char==="{")depth++;
+   else if(char==="}"){
+    depth--;
+    if(depth===0){
+     const candidate=parseCandidate(cleaned.slice(start,pos+1));
+     if(candidate&&typeof candidate==="object"&&!Array.isArray(candidate))candidates.push(candidate);
+     break;
+    }
+   }
+  }
+ }
+ const complete=candidates.find(item=>Array.isArray(item.questions)&&item.questions.length);
+ if(complete)return complete;
+ const empty=candidates.find(item=>Array.isArray(item.questions));
+ if(empty)return empty;
+ if(candidates.length===1)return candidates[0];
+ if(candidates.length>1){
+  const merged=Object.assign({},...candidates);
+  if(Array.isArray(merged.questions))return merged;
+ }
+ throw new Error("No se encontró un objeto JSON completo con una lista de preguntas. Qwen pudo agregar texto o fragmentar su respuesta.");
+}
 async function requestLocalExamJson(payload,maxTokens){
  if(!localLLMEngine)throw new Error("Primero prepara el modelo Qwen3.5 en el Panel docente.");
  const messages=[
@@ -1023,8 +1069,8 @@ async function requestLocalExamJson(payload,maxTokens){
    }
   }
   if(!raw.trim())throw new Error("Qwen terminó la generación sin devolver texto. Comprueba que el modelo siga preparado e inténtalo otra vez.");
-  try{return parseLocalJson(raw);}
-  catch(error){throw new Error("Qwen terminó, pero la respuesta no llegó como JSON completo: "+describeLocalLLMError(error)+" · Recibidos: "+raw.length+" caracteres.");}
+  try{return parseExamJsonResponse(raw);}
+  catch(error){throw new Error("Qwen terminó, pero no se pudo recuperar un examen JSON válido: "+describeLocalLLMError(error)+" · Recibidos: "+raw.length+" caracteres. Fragmento final: "+raw.slice(-180).replace(/\\s+/g," "));}
  };
  try{
   if(status)status.textContent="Iniciando generación en GPU · razonamiento interno desactivado...";
