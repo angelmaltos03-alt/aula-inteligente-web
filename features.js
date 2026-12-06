@@ -1008,9 +1008,11 @@ function parseExamJsonResponse(raw){
   try{return JSON.parse(repaired);}catch(_){return null;}
  };
  const candidates=[];
+ const closing={"{":"}","[":"]"};
  for(let start=0;start<cleaned.length;start++){
-  if(cleaned[start]!=="{")continue;
-  let depth=0,inString=false,escaped=false;
+  if(cleaned[start]!=="{"&&cleaned[start]!=="[")continue;
+  const stack=[];
+  let inString=false,escaped=false;
   for(let pos=start;pos<cleaned.length;pos++){
    const char=cleaned[pos];
    if(inString){
@@ -1020,27 +1022,51 @@ function parseExamJsonResponse(raw){
     continue;
    }
    if(char==='"'){inString=true;continue;}
-   if(char==="{")depth++;
-   else if(char==="}"){
-    depth--;
-    if(depth===0){
+   if(char==="{"||char==="["){stack.push(closing[char]);continue;}
+   if(char==="}"||char==="]"){
+    if(stack[stack.length-1]===char)stack.pop();
+    else break;
+    if(stack.length===0){
      const candidate=parseCandidate(cleaned.slice(start,pos+1));
-     if(candidate&&typeof candidate==="object"&&!Array.isArray(candidate))candidates.push(candidate);
+     if(candidate!==null)candidates.push(candidate);
      break;
     }
    }
   }
+  if(stack.length){
+   const suffix=stack.slice().reverse().join("");
+   const candidate=parseCandidate(cleaned.slice(start).trim()+suffix);
+   if(candidate!==null)candidates.push(candidate);
+  }
  }
- const complete=candidates.find(item=>Array.isArray(item.questions)&&item.questions.length);
+ const isQuestion=item=>item&&typeof item==="object"&&!Array.isArray(item)&&
+  typeof (item.question||item.prompt)==="string"&&(item.question||item.prompt).trim().length>8&&
+  Array.isArray(item.options)&&item.options.length>=2&&
+  String(item.correct_answer??item.answer??"").trim().length>0;
+ const complete=candidates.find(item=>!Array.isArray(item)&&Array.isArray(item.questions)&&item.questions.length);
  if(complete)return complete;
- const empty=candidates.find(item=>Array.isArray(item.questions));
- if(empty)return empty;
- if(candidates.length===1)return candidates[0];
- if(candidates.length>1){
-  const merged=Object.assign({},...candidates);
-  if(Array.isArray(merged.questions))return merged;
+ const arrayResult=candidates.find(item=>Array.isArray(item)&&item.some(isQuestion));
+ if(arrayResult)return {title:"Examen ordinario",questions:arrayResult.filter(isQuestion)};
+ const recovered=[];
+ const seen=new Set();
+ for(const candidate of candidates){
+  if(isQuestion(candidate)){
+   const key=String(candidate.question||candidate.prompt).trim().toLowerCase();
+   if(!seen.has(key)){seen.add(key);recovered.push(candidate);}
+  }
+  if(candidate&&!Array.isArray(candidate)&&Array.isArray(candidate.questions)){
+   for(const question of candidate.questions){
+    if(isQuestion(question)){
+     const key=String(question.question||question.prompt).trim().toLowerCase();
+     if(!seen.has(key)){seen.add(key);recovered.push(question);}
+    }
+   }
+  }
  }
- throw new Error("No se encontró un objeto JSON completo con una lista de preguntas. Qwen pudo agregar texto o fragmentar su respuesta.");
+ if(recovered.length)return {title:"Examen ordinario",questions:recovered};
+ const empty=candidates.find(item=>!Array.isArray(item)&&Array.isArray(item.questions));
+ if(empty)return empty;
+ throw new Error("No se encontró un objeto JSON completo ni reactivos individuales recuperables. Qwen pudo cortar la respuesta antes de completar preguntas.");
 }
 async function requestLocalExamJson(payload,maxTokens){
  if(!localLLMEngine)throw new Error("Primero prepara el modelo Qwen3.5 en el Panel docente.");
