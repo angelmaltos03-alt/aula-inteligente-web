@@ -668,7 +668,7 @@ function renderGeneratedActivityPreview(item){
    '<div class="feature-button-row"><button class="primary" id="printNEMAXActivity">Imprimir / guardar como PDF · formato NEMAX</button><button class="secondary" id="exportNEMAXWord">Descargar rúbrica Word (.docx)</button><button class="secondary" id="applyGeneratedActivity">Cargar actividad al evaluador</button></div>'+
    '<div id="generatedNEMAX" class="nemax-document">'+
     '<section class="nemax-page">'+
-     '<table class="nemax-header"><tr><th colspan="4" class="nemax-title">INSTITUTO UNIVERSITARIO DEL NORTE</th></tr><tr><th colspan="4" class="nemax-subtitle">RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX</th></tr>'+
+     '<img class="nemax-official-logo" src="assets/insunte-torreon-header.jpg" alt="Logotipo institucional INSUNTE Torreón"><table class="nemax-header"><tr><th colspan="4" class="nemax-title">INSTITUTO UNIVERSITARIO DEL NORTE</th></tr><tr><th colspan="4" class="nemax-subtitle">RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX</th></tr>'+
       '<tr><th>DOCENTE</th><td>'+escapeF(meta.teacher)+'</td><th>Academia</th><td>'+escapeF(meta.academy)+'</td></tr>'+
       '<tr><th>ASIGNATURA</th><td>'+escapeF($f("genSubject").value)+'</td><th>Carrera</th><td>'+escapeF(meta.career)+'</td></tr>'+
       '<tr><th>NOMBRE DEL ALUMNO</th><td></td><th>Cuatrimestre</th><td>'+escapeF(meta.term)+'</td></tr>'+
@@ -933,8 +933,8 @@ async function exportWordFromElement(elementId,fileName,documentTitle){
  const JSZip=await browserZip();
  let body=source.innerHTML;
  const styles=Array.from(document.querySelectorAll("style")).map(node=>node.textContent||"").join("\n");
- const css=styles+"\nbody{font-family:Arial,sans-serif;color:#111;background:#fff}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{vertical-align:top}img{max-width:100%;height:auto}.exam-paper{max-width:none!important;border:0!important;margin:0!important;padding:0!important}.exam-official-logo{width:285px;height:auto}";
- const image=source.querySelector("img.exam-official-logo");
+ const css=styles+"\nbody{font-family:Arial,sans-serif;color:#111;background:#fff}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{vertical-align:top}img{max-width:100%;height:auto}.exam-paper{max-width:none!important;border:0!important;margin:0!important;padding:0!important}.exam-official-logo{width:285px;height:auto}.nemax-official-logo{display:block;width:285px;height:auto;margin:0 auto 10px}";
+ const image=source.querySelector("img.exam-official-logo, img.nemax-official-logo");
  if(image){
    const originalSrc=image.getAttribute("src");
    const candidates=[image.currentSrc||image.src,new URL(originalSrc,document.baseURI).href,"https://raw.githubusercontent.com/angelmaltos03-alt/aula-inteligente-web/main/assets/insunte-torreon-header.jpg"].filter((url,index,all)=>url&&all.indexOf(url)===index);
