@@ -936,11 +936,23 @@ async function exportWordFromElement(elementId,fileName,documentTitle){
  const css=styles+"\nbody{font-family:Arial,sans-serif;color:#111;background:#fff}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{vertical-align:top}img{max-width:100%;height:auto}.exam-paper{max-width:none!important;border:0!important;margin:0!important;padding:0!important}.exam-official-logo{width:285px;height:auto}";
  const image=source.querySelector("img.exam-official-logo");
  if(image){
-  const response=await fetch(image.getAttribute("src"));
-  if(!response.ok)throw new Error("No se pudo cargar el logotipo institucional para Word.");
-  const blob=await response.blob();
-  const dataUrl=await new Promise((resolve,reject)=>{
-   const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("No se pudo preparar el logotipo."));reader.readAsDataURL(blob);
+   const originalSrc=image.getAttribute("src");
+   const candidates=[image.currentSrc||image.src,new URL(originalSrc,document.baseURI).href,"https://raw.githubusercontent.com/angelmaltos03-alt/aula-inteligente-web/main/assets/insunte-torreon-header.jpg"].filter((url,index,all)=>url&&all.indexOf(url)===index);
+   let blob=null,lastError=null;
+   for(const url of candidates){
+    try{
+     const response=await fetch(url);
+     if(!response.ok)throw new Error("HTTP "+response.status+" al cargar el logotipo.");
+     const candidateBlob=await response.blob();
+     if(!candidateBlob.type.startsWith("image/"))throw new Error("El recurso no es una imagen.");
+     blob=candidateBlob;break;
+    }catch(error){lastError=error;}
+   }
+   if(!blob)throw new Error("No se pudo cargar el logotipo institucional para Word. Verifica assets/insunte-torreon-header.jpg. "+(lastError?.message||""));
+   const dataUrl=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("No se pudo preparar el logotipo."));reader.readAsDataURL(blob);
+   });
+   body=body.replace(originalSrc,String(dataUrl));
   });
   body=body.replace(image.getAttribute("src"),String(dataUrl));
  }
