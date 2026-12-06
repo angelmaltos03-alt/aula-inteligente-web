@@ -98,7 +98,7 @@ const featureMarkup = [
 '<div class="field"><label for="examCount">Número de preguntas</label><select id="examCount"><option value="5">5</option><option value="8" selected>8</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></div><div class="field"><label for="examType">Tipo de reactivos</label><select id="examType"><option value="multiple">Opción múltiple</option><option value="truefalse">Verdadero / falso</option><option value="mixed" selected>Mixto</option></select></div>',
 '<div class="field"><label for="examDuration">Duración</label><select id="examDuration"><option>20 minutos</option><option selected>40 minutos</option><option>60 minutos</option><option>90 minutos</option></select></div><div class="field"><label for="examDifficulty">Dificultad</label><select id="examDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div></div>',
 '<button class="primary" id="generateExam">Crear examen A/B con IA local</button> <span class="muted" id="examStatus"></span><div id="examWorkArea" hidden>',
-'<div class="row" style="margin:16px 0"><div class="grow"><b id="examTitle"></b><div class="muted" id="examMeta"></div></div><label>Oportunidad <select id="examOpportunitySelect" style="width:auto"><option value="first">Primera</option><option value="second">Segunda</option></select></label><label>Versión <select id="examVariantSelect" style="width:auto"><option value="A">A</option><option value="B">B</option></select></label><button class="secondary" id="printExam">Imprimir versión</button></div>',
+'<div class="row" style="margin:16px 0"><div class="grow"><b id="examTitle"></b><div class="muted" id="examMeta"></div></div><label>Oportunidad <select id="examOpportunitySelect" style="width:auto"><option value="first">Primera</option><option value="second">Segunda</option></select></label><label>Versión <select id="examVariantSelect" style="width:auto"><option value="A">A</option><option value="B">B</option></select></label><button class="secondary" id="printExam">Imprimir versión</button><button class="secondary" id="exportExamWord">Descargar examen Word (.docx)</button></div>',
 '<div id="examPrintArea" class="exam-paper"></div><details><summary>Clave de respuestas para el docente</summary><div id="examAnswerKey"></div></details>',
 '<div class="card"><h2>Aplicar examen / simulador</h2><div class="field"><label for="examStudentName">Nombre del estudiante</label><input id="examStudentName" placeholder="Nombre completo"></div><div id="examAttemptQuestions"></div><button class="primary" id="gradeExamAttempt">Calificar respuestas objetivas</button><div id="examAttemptResult"></div></div>',
 '<div class="actions"><button class="secondary" id="exportExamAttempts">Exportar resultados CSV</button><button class="secondary" id="exportExamKey">Exportar clave CSV</button></div>',
@@ -665,7 +665,7 @@ function renderGeneratedActivityPreview(item){
   ).join("");
   const instructions=String(item.instructions||"")+(asArray(item.steps).length?"\n\n"+item.steps.map((step,index)=>(index+1)+". "+step).join("\n"):"");
   const html=
-   '<div class="feature-button-row"><button class="primary" id="printNEMAXActivity">Imprimir / guardar como PDF · formato NEMAX</button><button class="secondary" id="applyGeneratedActivity">Cargar actividad al evaluador</button></div>'+
+   '<div class="feature-button-row"><button class="primary" id="printNEMAXActivity">Imprimir / guardar como PDF · formato NEMAX</button><button class="secondary" id="exportNEMAXWord">Descargar rúbrica Word (.docx)</button><button class="secondary" id="applyGeneratedActivity">Cargar actividad al evaluador</button></div>'+
    '<div id="generatedNEMAX" class="nemax-document">'+
     '<section class="nemax-page">'+
      '<table class="nemax-header"><tr><th colspan="4" class="nemax-title">INSTITUTO UNIVERSITARIO DEL NORTE</th></tr><tr><th colspan="4" class="nemax-subtitle">RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX</th></tr>'+
@@ -694,6 +694,12 @@ function renderGeneratedActivityPreview(item){
   $f("generatedActivityPreview").innerHTML=html;
   bind("applyGeneratedActivity","click",()=>applyGeneratedActivity(item));
   bind("printNEMAXActivity","click",()=>window.print());
+  bind("exportNEMAXWord","click",async()=>{
+   const button=$f("exportNEMAXWord");button.disabled=true;
+   try{await exportWordFromElement("generatedNEMAX","Rubrica_NEMAX_"+new Date().toISOString().slice(0,10)+".docx","Rúbrica NEMAX");}
+   catch(error){alert("No se pudo exportar la rúbrica: "+error.message);}
+   finally{button.disabled=false;}
+  });
 }
 function applyGeneratedActivity(item){
   const sourceTotal=asArray(item.rubric).reduce((sum,c)=>sum+Math.max(0,Number(c.points)||0),0);
@@ -920,6 +926,37 @@ function makeExamVariant(questions,letter){
 function currentExamOpportunity(){
  return featureState.exam?.opportunities?.[featureState.examOpportunity] || featureState.exam;
 }
+
+async function exportWordFromElement(elementId,fileName,documentTitle){
+ const source=$f(elementId);
+ if(!source||!source.innerHTML.trim())throw new Error("No hay contenido para exportar. Primero genera el documento.");
+ const JSZip=await browserZip();
+ let body=source.innerHTML;
+ const styles=Array.from(document.querySelectorAll("style")).map(node=>node.textContent||"").join("\n");
+ const css=styles+"\nbody{font-family:Arial,sans-serif;color:#111;background:#fff}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{vertical-align:top}img{max-width:100%;height:auto}.exam-paper{max-width:none!important;border:0!important;margin:0!important;padding:0!important}.exam-official-logo{width:285px;height:auto}";
+ const image=source.querySelector("img.exam-official-logo");
+ if(image){
+  const response=await fetch(image.getAttribute("src"));
+  if(!response.ok)throw new Error("No se pudo cargar el logotipo institucional para Word.");
+  const blob=await response.blob();
+  const dataUrl=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("No se pudo preparar el logotipo."));reader.readAsDataURL(blob);
+  });
+  body=body.replace(image.getAttribute("src"),String(dataUrl));
+ }
+ const html='<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><title>'+escapeF(documentTitle)+'</title><style>'+css+'</style></head><body>'+body+'</body></html>';
+ const zip=new JSZip();
+ zip.file("[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="html" ContentType="text/html"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+ zip.folder("_rels").file(".rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+ zip.folder("word").file("document.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:altChunk r:id="htmlChunk"/><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr></w:body></w:document>');
+ zip.folder("word").folder("_rels").file("document.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="htmlChunk" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk" Target="afchunk.html"/></Relationships>');
+ zip.folder("word").file("afchunk.html",html);
+ const blob=await zip.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+ const url=URL.createObjectURL(blob),anchor=document.createElement("a");
+ anchor.href=url;anchor.download=fileName;document.body.appendChild(anchor);anchor.click();anchor.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
 function renderExam(){
   if(!featureState.exam)return;
   const current=currentExamOpportunity();
@@ -1221,6 +1258,17 @@ bind("generateExam","click",async()=>{
 bind("examVariantSelect","change",event=>{featureState.examVariant=event.target.value;renderExam();});
 bind("examOpportunitySelect","change",event=>{featureState.examOpportunity=event.target.value;renderExam();});
 bind("printExam","click",()=>{if(!featureState.exam)return;window.print();});
+bind("exportExamWord","click",async()=>{
+ if(!featureState.exam)return alert("Primero crea un examen.");
+ const current=currentExamOpportunity(),variant=current?.variants?.[featureState.examVariant];
+ if(!variant)return alert("No hay una versión disponible para exportar.");
+ const button=$f("exportExamWord");button.disabled=true;
+ try{
+  const suffix=featureState.examOpportunity==="first"?"Primera":"Segunda";
+  await exportWordFromElement("examPrintArea","Examen_"+suffix+"_Version_"+variant.letter+".docx","Examen "+suffix+" versión "+variant.letter);
+ }catch(error){alert("No se pudo exportar el examen: "+error.message);}
+ finally{button.disabled=false;}
+});
 bind("gradeExamAttempt","click",()=>{
   if(!featureState.exam)return;
   const student=$f("examStudentName").value.trim();
