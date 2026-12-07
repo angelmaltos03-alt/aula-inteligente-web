@@ -378,3 +378,9 @@ En el módulo Generador NEMAX, el selector distingue siete productos: investigac
 Al seleccionar un producto, AULA precarga cuatro propuestas generales editables: objetivo general, aprendizaje esperado, objetivo específico y habilidades a desarrollar. El docente puede modificarlas, sustituirlas o borrar cualquiera de ellas antes de generar la actividad. Al cambiar de producto, las sugerencias se actualizan únicamente en los campos que sigan vacíos o con el texto predeterminado anterior; no se sobrescriben redacciones personalizadas. El botón «Restablecer propuestas predeterminadas del producto» permite recuperar las cuatro sugerencias del producto actual.
 
 La generación conserva exactamente el contenido escrito por el docente en esos cuatro campos, incluso cuando alguno se deja vacío. Las instrucciones, pasos, requisitos y criterios de la rúbrica continúan adaptándose al producto esperado seleccionado.
+
+## Corrección de objetivos predeterminados NEMAX — diciembre de 2026
+
+Se corrigió la separación entre el catálogo de propuestas pedagógicas y las plantillas de instrucciones/rúbricas de cada producto. Antes, las claves duplicadas de Presentación y Exposición reemplazaban sus objetos de cuatro campos y podían producir el texto literal undefined.
+
+Ahora los siete productos disponibles incluyen textos de tipo cadena para objetivo general, aprendizaje esperado, objetivo específico y habilidades a desarrollar. Presentación y Exposición cuentan además con reglas independientes para instrucciones, entregables y rúbricas. La generación toma el contenido editable de los cuatro campos y filtra los literales undefined, null e indefinido para evitar que aparezcan en el documento.
