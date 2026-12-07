@@ -17,13 +17,18 @@ La navegación principal se presenta en una barra lateral vertical. En pantallas
 
 | Módulo | Para qué sirve |
 |---|---|
-| Resumen | Consultar el estado de la sesión y el avance general. |
-| Actividad | Registrar materia, grupo, modalidad, parcial, consigna, rúbrica y penalizaciones. |
-| Asistencias Excel | Importar el libro de asistencia del grupo y obtener los datos de asistencia y puntos extra. |
-| Trabajos | Cargar las entregas, identificar al alumno, revisar evidencias y evaluar. |
-| Calificaciones | Consultar resultados, puntuaciones y retroalimentación para el alumno. |
-| Temario y dosificación | Leer un temario, antología o planeación y proponer la distribución de contenidos entre parciales. |
-| Herramientas académicas | Comparar similitud, consultar evidencia, tutorizar, generar actividades y exámenes y gestionar el banco de evidencias. |
+| **0 · Temario y dosificación** | Leer un temario, antología o planeación y organizar sus contenidos en sesiones semanales durante cuatro meses. |
+| **Resumen** | Consultar el estado de la sesión y el avance general. |
+| **1 · Actividad** | Registrar materia, grupo, modalidad, parcial, consigna, rúbrica y penalizaciones. |
+| **2 · Asistencias Excel** | Importar el libro de asistencia del grupo y obtener asistencias, faltas, retardos, justificantes y puntos extra. |
+| **3 · Trabajos** | Cargar las entregas, identificar al alumno, revisar evidencias y evaluar. |
+| **4 · Calificaciones** | Consultar resultados, puntuaciones y retroalimentación para el alumno. |
+| **5 · Similitud** | Comparar entregas y localizar fragmentos de texto coincidentes para revisión docente. |
+| **6 · Evidencia** | Consultar fragmentos del trabajo que sustentan los criterios de evaluación. |
+| **7 · Tutor IA** | Dar orientación formativa a partir de la actividad, el trabajo y la retroalimentación disponibles. |
+| **8 · Generador** | Crear actividades y rúbricas NEMAX con propuestas pedagógicas, instrucciones y criterios editables. |
+| **9 · Modo examen** | Generar exámenes, versiones A/B y oportunidades; exportar el examen y la clave docente a Word. |
+| **10 · Banco** | Guardar, importar y exportar ejemplos de evidencias académicas como referencias para la calibración docente. |
 
 Los módulos complementarios se cargan desde `public/features.js` y `public/syllabus.js`.
 
@@ -124,6 +129,24 @@ Utiliza el contexto disponible de la actividad, el trabajo y la retroalimentaci�
 ### Generador automático de actividades / rúbricas NEMAX
 Construye actividades directamente en el navegador, sin depender de IA generativa ni de que Qwen esté preparado. Utiliza asignatura, temas, producto y complejidad para crear los cuatro campos pedagógicos, instrucciones, pasos, requisitos, materiales y una rúbrica de cinco criterios que suma exactamente 50 puntos. La vista imprimible conserva el formato institucional NEMAX, con observaciones y firma docente.
 
+#### Productos esperados disponibles
+
+El selector distingue siete productos. Cada uno tiene una plantilla y cuatro propuestas pedagógicas iniciales —objetivo general, aprendizaje esperado, objetivo específico y habilidades a desarrollar— que se cargan como texto editable:
+
+| Producto esperado | Enfoque de la actividad |
+|---|---|
+| **Investigación técnica** | Delimitar un tema, consultar fuentes confiables, analizar información técnica y presentar conclusiones sustentadas. |
+| **Estudio de caso** | Interpretar una situación, identificar el problema, analizar causas y consecuencias y justificar alternativas de solución. |
+| **Presentación** | Sintetizar y jerarquizar información para comunicarla mediante diapositivas y recursos visuales. |
+| **Exposición** | Preparar y explicar oralmente los conceptos, procedimientos y aplicaciones, además de responder preguntas. |
+| **Mapa conceptual o comparativo** | Organizar conceptos y relaciones mediante jerarquías, conectores, categorías o criterios de comparación. |
+| **Proyecto aplicado** | Diseñar una propuesta o solución para una necesidad o problema, considerando alcance, acciones, recursos y resultados. |
+| **Reporte escrito** | Comunicar el análisis mediante un documento académico organizado, con introducción, desarrollo y conclusiones. |
+
+Al cambiar de producto, las propuestas se actualizan solo cuando el campo sigue vacío o conserva el texto predeterminado anterior; se respetan las modificaciones del docente. El botón **Restablecer propuestas predeterminadas del producto** recupera las cuatro propuestas del producto seleccionado. El docente también puede borrar deliberadamente un campo. La generación no debe convertir esos campos vacíos en textos automáticos no solicitados.
+
+Las instrucciones, pasos, requisitos, materiales y la rúbrica se adaptan al producto elegido y a la complejidad. La rúbrica tiene cinco criterios de 10 puntos cada uno (50 puntos en total).
+
 ### Modo examen
 Permite generar versiones A/B, mezclar reactivos y opciones y calificar preguntas objetivas. El docente debe revisar el examen generado antes de aplicarlo y confirmar que corresponda al temario y al formato institucional vigente.
 
@@ -155,7 +178,7 @@ El ejemplo de programa de **Metrología y Normalización** contiene los datos de
 
 **Importante sobre las ponderaciones:** los porcentajes de evaluación que se extraen del PDF se muestran como información propia del programa académico. No reemplazan la ponderación de evaluación predeterminada de AULA: 50% rúbrica, 20% asistencia y 30% actividades de clase. El docente debe revisar la información extraída antes de generar y aplicar una actividad o examen.
 
-El cargador directo admite PDF. Los PDF con texto seleccionable son más rápidos; los escaneos manuscritos o de baja calidad pueden requerir revisión manual. El procesamiento y la extracción se ejecutan en el navegador; las bibliotecas de PDF/OCR pueden descargarse desde CDN y el análisis estructurado requiere el modelo local preparado.
+El cargador directo admite PDF. Los PDF con texto seleccionable son más rápidos; los escaneos manuscritos o de baja calidad pueden requerir revisión manual. La extracción, identificación de datos, selección de temas y distribución local se realizan en el navegador y no requieren preparar Qwen3.5. Las bibliotecas de PDF/OCR pueden descargarse desde CDN. Qwen se mantiene para las funciones que sí dependen de inferencia con el modelo local, como la generación de exámenes.
 
 ## 8. Compatibilidad multiplataforma
 
@@ -379,8 +402,10 @@ Al seleccionar un producto, AULA precarga cuatro propuestas generales editables:
 
 La generación conserva exactamente el contenido escrito por el docente en esos cuatro campos, incluso cuando alguno se deja vacío. Las instrucciones, pasos, requisitos y criterios de la rúbrica continúan adaptándose al producto esperado seleccionado.
 
-## Corrección de objetivos predeterminados NEMAX — diciembre de 2026
+## Corrección de propuestas predeterminadas NEMAX — 7 de diciembre de 2026
 
-Se corrigió la separación entre el catálogo de propuestas pedagógicas y las plantillas de instrucciones/rúbricas de cada producto. Antes, las claves duplicadas de Presentación y Exposición reemplazaban sus objetos de cuatro campos y podían producir el texto literal undefined.
+Se corrigió la separación entre el catálogo de propuestas pedagógicas y las plantillas de instrucciones/rúbricas de cada producto. Antes, las claves duplicadas de Presentación y Exposición reemplazaban sus objetos de cuatro campos y podían producir el texto literal `undefined`.
 
-Ahora los siete productos disponibles incluyen textos de tipo cadena para objetivo general, aprendizaje esperado, objetivo específico y habilidades a desarrollar. Presentación y Exposición cuentan además con reglas independientes para instrucciones, entregables y rúbricas. La generación toma el contenido editable de los cuatro campos y filtra los literales undefined, null e indefinido para evitar que aparezcan en el documento.
+Ahora los siete productos disponibles incluyen textos válidos para objetivo general, aprendizaje esperado, objetivo específico y habilidades a desarrollar. **Presentación** y **Exposición** cuentan con reglas independientes para instrucciones, entregables y rúbricas. Al cambiar de producto, solo se actualizan los campos vacíos o que conservan la propuesta anterior; las redacciones personalizadas se mantienen. También se puede restablecer el conjunto de propuestas del producto actual.
+
+Se validó programáticamente que los siete productos entregan los cuatro campos pedagógicos y que la generación construye una rúbrica de 50 puntos sin devolver los literales `undefined`, `null` o `indefinido`. La revisión programática no sustituye una prueba visual completa en todos los navegadores.
