@@ -38,7 +38,7 @@ const ensureModel = () => {
   if (!localModelReady()) throw new Error("Primero prepara Qwen3.5 en el Panel docente. Estas herramientas usan la misma IA local.");
 };
 const FEATURE_TUTOR_SYSTEM = "Eres un tutor académico universitario en español. Acompaña al estudiante con paciencia, claridad y exigencia. Usa la consigna, rúbrica, retroalimentación y fragmentos del trabajo proporcionados. No inventes contenido que no esté en el contexto. No redactes el trabajo completo para que lo entregue como propio; guía con explicaciones, pasos, preguntas y ejercicios. Distingue hechos de sugerencias. Devuelve únicamente JSON válido.";
-const FEATURE_GENERATOR_SYSTEM = "Eres diseñador instruccional universitario del Instituto Universitario del Norte. Diseña una actividad NEMAX con el temario, los temas seleccionados y las decisiones del docente. OBLIGATORIO: redacta siempre desde cero los cuatro campos pedagógicos y devuelve los cuatro completos: objective (objetivo general de la actividad), learningOutcome (aprendizaje esperado), objectiveSpecific (objetivo específico con desempeño observable) y skills (habilidades concretas). Nunca los dejes vacíos, nunca respondas que ya vienen en el PDF y nunca te limites a copiarlos literalmente del documento. Usa los fines de aprendizaje, objetivos del curso, unidades y temas del PDF como fundamento; convierte el contenido del curso en resultados claros para la actividad. Los cuatro campos deben ser diferentes y complementarios, no repeticiones entre sí. Alinea cada uno con preferred_product y complexity. Básica: alcance introductorio y aplicación guiada. Intermedia: análisis y aplicación autónoma. Avanzada: integración, argumentación y resolución de problemas complejos. Respeta el producto esperado elegido (investigación técnica, estudio de caso, presentación y exposición, mapa conceptual o comparativo, proyecto aplicado o reporte escrito); no lo sustituyas. Genera instrucciones, pasos, entregables y una rúbrica coherente con esos cuatro campos. Si el docente proporcionó información adicional, úsala como contexto, pero formula una redacción pedagógica nueva y completa. No agregues datos administrativos ausentes. La rúbrica tendrá de 4 a 6 criterios observables y verificables cuyos puntos sumen exactamente 50. Devuelve únicamente JSON válido.";
+const FEATURE_GENERATOR_SYSTEM = "Eres diseñador instruccional universitario del Instituto Universitario del Norte. Diseña una actividad NEMAX con el temario, los temas seleccionados y las decisiones del docente. OBLIGATORIO: redacta siempre desde cero los cuatro campos pedagógicos y devuelve los cuatro completos: objective (objetivo general de la actividad), learningOutcome (aprendizaje esperado), objectiveSpecific (objetivo específico con desempeño observable) y skills (habilidades concretas). Nunca los dejes vacíos, nunca respondas que ya vienen en el PDF y nunca te limites a copiarlos literalmente del documento. Usa los fines de aprendizaje, objetivos del curso, unidades y temas del PDF como fundamento; convierte el contenido del curso en resultados claros para la actividad. Los cuatro campos deben ser diferentes y complementarios, no repeticiones entre sí. Alinea cada uno con preferred_product y complexity. Básica: alcance introductorio y aplicación guiada. Intermedia: análisis y aplicación autónoma. Avanzada: integración, argumentación y resolución de problemas complejos. Respeta el producto esperado elegido (investigación técnica, estudio de caso, presentación, exposición, mapa conceptual o comparativo, proyecto aplicado o reporte escrito); no lo sustituyas. Genera instrucciones, pasos, entregables y una rúbrica coherente con esos cuatro campos. Si el docente proporcionó información adicional, úsala como contexto, pero formula una redacción pedagógica nueva y completa. No agregues datos administrativos ausentes. La rúbrica tendrá de 4 a 6 criterios observables y verificables cuyos puntos sumen exactamente 50. Devuelve únicamente JSON válido.";
 const FEATURE_EXAM_SYSTEM = "Eres un especialista en evaluación universitaria. Genera preguntas claras en español, con una sola respuesta correcta y distractores plausibles. Evita ambigüedades, preguntas capciosas y respuestas que dependan de información no incluida en el temario. En opción múltiple entrega cuatro opciones distintas y correct_answer debe coincidir literalmente con una. En verdadero/falso usa Verdadero o Falso. Devuelve únicamente JSON válido.";
 const nav = document.querySelector(".tabs");
 nav.insertAdjacentHTML("beforeend",
@@ -77,12 +77,12 @@ const featureMarkup = [
 '<div class="field"><label for="genSection">Sección</label><select id="genSection"><option value="">Selecciona sección</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option></select></div><div class="field"><label for="genShift">Turno</label><select id="genShift"><option value="">Selecciona modalidad</option><option value="sabatino">Ejecutivo Sabatino</option><option value="dominical">Ejecutivo Dominical</option></select><small class="muted">Catálogo institucional de 11 programas. La apertura por campus y modalidad debe confirmarse con Control Escolar.</small></div>',
 '<div class="field"><label for="genDueDate">Fecha de entrega</label><input id="genDueDate" type="date"></div><div class="field"><label for="genDeliveryPlace">Lugar de entrega</label><input id="genDeliveryPlace" placeholder="Ej. Plataforma / aula"></div>',
 '<div class="field"><label for="genLevel">Nivel / semestre</label><input id="genLevel" placeholder="Ej. Licenciatura, 4.º semestre"></div><div class="field"><label for="genDuration">Duración estimada</label><select id="genDuration"><option value="" selected>Sin especificar</option><option>60 minutos</option><option>90 minutos</option><option>2 horas</option><option>Una semana</option><option>Dos semanas</option></select></div>',
-'<div class="field"><label for="genProduct">Producto esperado</label><select id="genProduct"><option>Investigación técnica</option><option>Estudio de caso</option><option>Presentación y exposición</option><option>Mapa conceptual o comparativo</option><option>Proyecto aplicado</option><option>Reporte escrito</option></select><small class="muted">Los cuatro campos pedagógicos y la rúbrica se construirán automáticamente con el temario, el producto y la complejidad. No requiere IA local.</small></div><div class="field"><label for="genDifficulty">Complejidad</label><select id="genDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div>',
+'<div class="field"><label for="genProduct">Producto esperado</label><select id="genProduct"><option>Investigación técnica</option><option>Estudio de caso</option><option>Presentación</option><option>Exposición</option><option>Mapa conceptual o comparativo</option><option>Proyecto aplicado</option><option>Reporte escrito</option></select><small class="muted">Al elegir el producto se cargarán propuestas generales para los cuatro campos pedagógicos. Puedes editarlas o borrarlas antes de generar. No requiere IA local.</small></div><div class="field"><label for="genDifficulty">Complejidad</label><select id="genDifficulty"><option>Básica</option><option selected>Intermedia</option><option>Avanzada</option></select></div>',
 '<div class="field wide"><label for="genObjective">Objetivo general</label><textarea id="genObjective" rows="2" placeholder="Se formulará con base en el temario y el producto esperado."></textarea></div>',
 '<div class="field wide"><label for="genLearning">Aprendizaje esperado</label><textarea id="genLearning" rows="2" placeholder="Qué demostrará o comprenderá el estudiante al finalizar."></textarea></div>',
 '<div class="field wide"><label for="genSpecificObjective">Objetivo específico</label><textarea id="genSpecificObjective" rows="2" placeholder="Desempeño concreto que debe demostrar el alumno."></textarea></div>',
 '<div class="field wide"><label for="genSkills">Habilidades a desarrollar</label><textarea id="genSkills" rows="2" placeholder="Ej. Análisis, investigación, resolución de problemas..."></textarea></div></div>',
-'<button class="primary" id="generateActivity">Generar actividad automáticamente</button><span class="muted" id="generatorStatus">No requiere IA local. Se construye con los temas del curso, producto y complejidad seleccionados.</span><div id="generatedActivityPreview"></div>',
+'<div class="feature-button-row"><button type="button" class="secondary" id="resetGenDefaults">Restablecer propuestas predeterminadas del producto</button><span class="muted" id="genDefaultsStatus"></span></div><button class="primary" id="generateActivity">Generar actividad automáticamente</button><span class="muted" id="generatorStatus">No requiere IA local. Se construye con los temas del curso, producto y complejidad seleccionados.</span><div id="generatedActivityPreview"></div>',
 '<div class="notice">La rúbrica generada suma 50 puntos originales y se normaliza internamente para la ponderación institucional. Revisa los criterios y ajusta la actividad antes de guardarla.</div>',
 '</div></section>',
 '<section id="exam" class="panel"><div class="card">',
@@ -115,6 +115,107 @@ const featureMarkup = [
 '<div id="evidenceBankList"></div></div></section>'
 ].join("");
 document.querySelector("main").insertAdjacentHTML("beforeend", featureMarkup);
+
+const GENERATOR_PEDAGOGICAL_DEFAULTS={
+ "Investigación técnica":{
+  objective:"Desarrollar una investigación técnica sobre un tema de la asignatura mediante la búsqueda, selección y análisis de información confiable, para comprender sus fundamentos y reconocer sus aplicaciones.",
+  learningOutcome:"Al finalizar la actividad, el estudiante identificará información técnica pertinente, distinguirá fuentes confiables, organizará los hallazgos y explicará los conceptos principales del tema investigado.",
+  objectiveSpecific:"Delimitar el tema de investigación, consultar fuentes técnicas o académicas pertinentes, analizar la información obtenida y presentar conclusiones sustentadas.",
+  skills:"Búsqueda y selección de información, lectura crítica, análisis, síntesis, argumentación, redacción técnica y citación de fuentes."
+ },
+ "Estudio de caso":{
+  objective:"Analizar una situación o problemática relacionada con los contenidos de la asignatura mediante la identificación de hechos, causas y consecuencias, para fundamentar alternativas de solución.",
+  learningOutcome:"Al finalizar la actividad, el estudiante interpretará la información de un caso, relacionará los hechos con los conceptos de la asignatura y justificará una conclusión o alternativa de solución.",
+  objectiveSpecific:"Identificar el problema central del caso, distinguir hechos de supuestos, aplicar conceptos del curso, comparar posibles alternativas y justificar la solución propuesta.",
+  skills:"Observación, análisis crítico, identificación de problemas, razonamiento, toma de decisiones, argumentación y resolución de problemas."
+ },
+ "Presentación":{
+  objective:"Organizar y comunicar información relevante de la asignatura mediante una presentación visual clara y estructurada que facilite la comprensión de los contenidos.",
+  learningOutcome:"Al finalizar la actividad, el estudiante sintetizará los contenidos principales, establecerá una secuencia lógica de ideas y elaborará apoyos visuales que comuniquen la información con claridad.",
+  objectiveSpecific:"Seleccionar y jerarquizar la información, estructurar las diapositivas por apartados, incorporar recursos gráficos pertinentes y señalar las fuentes consultadas.",
+  skills:"Síntesis de información, organización de ideas, comunicación visual, diseño de recursos digitales, creatividad, pensamiento crítico y selección de fuentes."
+ },
+ "Exposición":{
+  objective:"Fortalecer la comprensión y comunicación de los contenidos de la asignatura mediante la explicación oral organizada de conceptos, procedimientos y aplicaciones.",
+  learningOutcome:"Al finalizar la actividad, el estudiante explicará los contenidos con sus propias palabras, relacionará conceptos relevantes y responderá preguntas utilizando argumentos claros y pertinentes.",
+  objectiveSpecific:"Preparar y desarrollar una exposición con introducción, desarrollo y conclusión, explicar los conceptos principales, utilizar apoyos pertinentes y responder preguntas sobre el tema.",
+  skills:"Comunicación oral, dominio conceptual, expresión verbal, argumentación, escucha activa, manejo del tiempo, seguridad al presentar y respuesta a preguntas."
+ },
+ "Presentación":{
+   noun:"una presentación académica",
+   output:"una presentación visual en diapositivas",
+   outline:["Define el propósito de la presentación y organiza los temas en una secuencia lógica.","Selecciona las ideas, conceptos y datos esenciales de cada tema.","Distribuye la información en diapositivas con títulos claros, texto breve y apoyos visuales pertinentes.","Incluye ejemplos o aplicaciones que ayuden a comprender los contenidos.","Cierra con una síntesis de las ideas principales e identifica las fuentes consultadas."],
+   requirements:["Portada con asignatura, tema y datos de identificación.","Diapositivas organizadas con introducción, desarrollo y cierre.","Información precisa, sintetizada y relacionada con los temas del curso.","Recursos visuales legibles y pertinentes, sin saturación de texto.","Conclusión y fuentes de consulta identificables."],
+   rubric:[
+    ["Selección y precisión del contenido","Selecciona información pertinente y presenta conceptos correctos y relacionados con los temas solicitados."],
+    ["Organización y secuencia visual","Distribuye las ideas con una estructura lógica, títulos claros y jerarquía de información."],
+    ["Síntesis y claridad","Resume la información sin perder los elementos esenciales y utiliza redacción comprensible."],
+    ["Diseño y recursos visuales","Integra tipografía, imágenes, esquemas o gráficos legibles y adecuados al contenido."],
+    ["Integración y referencias","Relaciona los apartados, presenta una conclusión y reconoce las fuentes utilizadas."]]
+  },
+  "Exposición":{
+   noun:"una exposición oral académica",
+   output:"una exposición oral estructurada, con apoyo visual cuando sea pertinente",
+   outline:["Revisa los temas y establece el propósito de la exposición.","Prepara una secuencia con introducción, desarrollo y conclusión.","Explica los conceptos con tus propias palabras y utiliza ejemplos pertinentes.","Mantén claridad, ritmo y continuidad durante la presentación oral.","Concluye recuperando las ideas centrales y responde preguntas con fundamento."],
+   requirements:["Guion o esquema de los puntos que se van a explicar.","Introducción que presente el tema y su propósito.","Desarrollo oral ordenado y conceptualmente correcto.","Ejemplos o aplicaciones relacionados con los contenidos.","Conclusión y respuesta fundamentada a preguntas."],
+   rubric:[
+    ["Dominio del contenido","Explica los conceptos y procedimientos con precisión y demuestra comprensión de los temas."],
+    ["Organización de la exposición","Presenta introducción, desarrollo y cierre en una secuencia coherente."],
+    ["Claridad y comunicación oral","Utiliza lenguaje comprensible, volumen y ritmo adecuados y mantiene continuidad en la explicación."],
+    ["Argumentación e interacción","Sustenta las explicaciones, utiliza ejemplos pertinentes y responde preguntas de manera fundamentada."],
+    ["Manejo del tiempo y apoyos","Administra el tiempo y utiliza apoyos visuales o materiales pertinentes cuando son necesarios."]]
+  },
+  "Presentación y exposición":{
+   noun:"una presentación y exposición académica",
+   output:"una presentación visual y una exposición oral",
+   outline:["Organiza los temas en una secuencia lógica, desde los conceptos fundamentales hasta sus aplicaciones.","Prepara diapositivas o apoyos visuales con ideas clave, esquemas, tablas o ejemplos pertinentes.","Explica los conceptos con tus propias palabras y relaciona los contenidos entre sí.","Incluye ejemplos o aplicaciones vinculados con la asignatura, sin presentar datos no verificados.","Cierra con conclusiones y atiende preguntas con argumentos y referencias."],
+   requirements:["Presentación con título, propósito y secuencia temática.","Diapositivas legibles, sintéticas y con recursos visuales pertinentes.","Explicación oral clara y dominio de los conceptos.","Ejemplos o aplicaciones sustentados en información verificable.","Conclusiones y fuentes consultadas."],
+   rubric:[
+    ["Dominio y precisión conceptual","Explica los conceptos del temario con precisión y distingue sus elementos relevantes."],
+    ["Organización y secuencia","Estructura la exposición con introducción, desarrollo y cierre, manteniendo continuidad lógica."],
+    ["Calidad del apoyo visual","Utiliza diapositivas, esquemas o recursos legibles, pertinentes y que apoyan la explicación sin saturar de texto."],
+    ["Análisis y aplicación","Relaciona los contenidos con ejemplos o aplicaciones y justifica las conexiones presentadas."],
+    ["Comunicación oral y fuentes","Expone con claridad, responde preguntas con fundamento e identifica las fuentes consultadas."]]
+  },
+  "Mapa conceptual o comparativo":{
+  objective:"Representar y relacionar los conceptos fundamentales de la asignatura mediante una organización visual que permita reconocer jerarquías, características, semejanzas y diferencias.",
+  learningOutcome:"Al finalizar la actividad, el estudiante clasificará conceptos, establecerá relaciones entre ellos y distinguirá semejanzas y diferencias mediante conectores, categorías o criterios pertinentes.",
+  objectiveSpecific:"Seleccionar los conceptos esenciales, organizarlos jerárquicamente o por criterios de comparación y elaborar un mapa o cuadro que muestre relaciones correctas y comprensibles.",
+  skills:"Identificación de conceptos, clasificación, jerarquización, comparación, síntesis, pensamiento lógico y comunicación visual."
+ },
+ "Proyecto aplicado":{
+  objective:"Integrar los conocimientos de la asignatura en el diseño de una propuesta o solución aplicable a una necesidad, situación o problema del contexto académico, técnico o profesional.",
+  learningOutcome:"Al finalizar la actividad, el estudiante analizará una necesidad, formulará una propuesta fundamentada y establecerá acciones, recursos y evidencias para valorar su aplicación.",
+  objectiveSpecific:"Definir el problema y el alcance del proyecto, establecer un objetivo, diseñar una propuesta basada en los contenidos del curso y describir cómo se evaluarán sus resultados.",
+  skills:"Diagnóstico, planeación, aplicación de conocimientos, diseño de propuestas, creatividad, gestión de recursos, solución de problemas y evaluación de resultados."
+ },
+ "Reporte escrito":{
+  objective:"Comunicar de manera ordenada y fundamentada la comprensión y el análisis de los contenidos de la asignatura mediante la elaboración de un documento académico.",
+  learningOutcome:"Al finalizar la actividad, el estudiante organizará información relevante, explicará los conceptos principales y desarrollará conclusiones coherentes con el propósito del reporte.",
+  objectiveSpecific:"Estructurar un documento con introducción, desarrollo y conclusiones, explicar los temas solicitados con precisión e identificar las fuentes de información utilizadas.",
+  skills:"Redacción académica, comprensión lectora, organización de información, análisis, síntesis, argumentación, pensamiento crítico y uso de referencias."
+ }
+};
+let previousGeneratorDefaults=null;
+function loadGeneratorProductDefaults(force=false){
+ const product=$f("genProduct")?.value||"Investigación técnica";
+ const next=GENERATOR_PEDAGOGICAL_DEFAULTS[product]||GENERATOR_PEDAGOGICAL_DEFAULTS["Reporte escrito"];
+ const fields={objective:"genObjective",learningOutcome:"genLearning",objectiveSpecific:"genSpecificObjective",skills:"genSkills"};
+ Object.entries(fields).forEach(([key,id])=>{
+  const input=$f(id);
+  if(!input)return;
+  const current=input.value.trim();
+  const previous=previousGeneratorDefaults?.[key];
+  if(force||!current||(previous!==undefined&&current===previous))input.value=next[key];
+ });
+ previousGeneratorDefaults={...next};
+ const status=$f("genDefaultsStatus");
+ if(status)status.textContent="Propuestas generales cargadas para «"+product+"». Puedes editarlas, reemplazarlas o borrar cualquier campo.";
+}
+$f("genProduct")?.addEventListener("change",()=>loadGeneratorProductDefaults(false));
+$f("resetGenDefaults")?.addEventListener("click",()=>loadGeneratorProductDefaults(true));
+loadGeneratorProductDefaults(true);
+
 const style = document.createElement("style");
 style.textContent = "\n.nemax-document{background:#fff;color:#171717;border:1px solid #cbd2dc;border-radius:10px;margin:16px 0;padding:18px;font-family:Arial,sans-serif}\n.nemax-official-logo{display:block;width:285px;height:auto;max-height:76px;object-fit:contain;margin:0 auto 10px}\n.nemax-page{max-width:920px;margin:0 auto 20px;padding:8px}\n.nemax-page-two{border-top:1px dashed #aab2c0;padding-top:24px}\n.nemax-document table{width:100%;border-collapse:collapse;min-width:0;margin:0 0 14px;table-layout:fixed}\n.nemax-document th,.nemax-document td{border:1px solid #515151;padding:8px 7px;text-align:left;vertical-align:middle;font-size:12px;color:#111;text-transform:none}\n.nemax-document th{background:#e2e2e2;font-weight:800;text-align:center}\n.nemax-document .nemax-title{background:#d5d5d5;font-size:16px;text-align:center;letter-spacing:.03em}\n.nemax-document .nemax-subtitle{font-size:13px;text-align:center;background:#ededed}\n.nemax-header th:nth-child(1){width:22%}.nemax-header td:nth-child(2){width:43%}.nemax-header th:nth-child(3){width:17%}.nemax-header td:nth-child(4){width:18%}\n.nemax-header tr:nth-child(n+3) td{min-height:32px}\n.nemax-instructions th{width:26%;height:68px}.nemax-instructions td{height:68px;white-space:pre-wrap}\n.nemax-rubric th{text-align:center}\n.nemax-rubric th:nth-child(1){width:7%}.nemax-rubric th:nth-child(2){width:22%}.nemax-rubric th:nth-child(3){width:47%}.nemax-rubric th:nth-child(4),.nemax-rubric th:nth-child(5){width:12%}\n.nemax-rubric tbody td{height:74px;vertical-align:top}\n.nemax-rubric .nemax-no,.nemax-rubric .nemax-points,.nemax-rubric .nemax-obtained{text-align:center;vertical-align:middle}\n.nemax-observations th{text-align:left}.nemax-signature{text-align:center;margin:30px 0 10px;font-size:12px;font-weight:700}\n.nemax-weight{max-width:620px;margin:14px 0 28px!important}.nemax-weight th{width:70%;text-align:left}.nemax-weight td{text-align:center;font-weight:800}\n.nemax-note{margin:24px 0;padding:14px;border:1px solid #555;font-size:13px}\n@media print{\n @page{size:letter;margin:12mm}\n body *{visibility:hidden!important}\n #generatedNEMAX,#generatedNEMAX *{visibility:visible!important}\n #generatedNEMAX{position:absolute!important;left:0!important;top:0!important;width:100%!important;border:0!important;margin:0!important;padding:0!important}\n #generatedNEMAX .nemax-page{break-after:page;page-break-after:always;margin:0!important;padding:0!important;max-width:none!important}\n #generatedNEMAX .nemax-page:last-child{break-after:auto;page-break-after:auto}\n #generatedNEMAX table{break-inside:auto}\n #generatedNEMAX tr{break-inside:avoid;page-break-inside:avoid}\n}\n" + ".feature-output{margin-top:14px}.feature-card{background:#f8faff;border:1px solid #e1e8f5;border-radius:12px;padding:14px;margin:12px 0}.feature-good{border-left:4px solid #16865c}.feature-warn{border-left:4px solid #c08a25}.feature-bad{border-left:4px solid #c43d50}.feature-quote{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #e4e9f2;border-radius:8px;padding:10px;margin:8px 0;font-size:13px}.feature-tags{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.feature-stat{font-size:20px;font-weight:800}.feature-question{border:1px solid #e4e9f2;border-radius:11px;padding:12px;margin:10px 0}.exam-paper{background:#fff;color:#111;border:1px solid #e4e9f2;border-radius:10px;padding:30px 34px;font-family:Arial,sans-serif;max-width:900px;margin:0 auto}.exam-official-head{position:relative;min-height:112px;padding:4px 0 14px 0;text-align:center;border-bottom:0}.exam-official-logo{position:absolute;left:0;top:4px;width:285px;height:auto;max-height:76px;object-fit:contain;object-position:left center}.exam-institution{font-size:23px;font-weight:900;margin-top:42px;letter-spacing:.01em}.exam-division{font-size:15px;font-weight:800;margin-top:4px}.exam-identification{margin:12px 0 24px 8%;line-height:1.85;font-size:15px;font-weight:700}.exam-identification>div{min-height:25px}.exam-version{float:right;font-weight:800;border:1px solid #333;padding:1px 7px}.exam-student-line,.exam-data-line{font-size:14px;font-weight:500;margin:17px 0}.exam-student-line{display:flex;align-items:flex-end;gap:8px}.exam-student-line .exam-fill{flex:1;border-bottom:1px solid #111;min-width:120px;height:20px}.exam-data-line{display:flex;align-items:flex-end;gap:7px;flex-wrap:wrap}.exam-fill{display:inline-block;border-bottom:1px solid #111;min-width:110px;height:18px;vertical-align:bottom}.exam-fill-wide{flex:1;min-width:150px}.exam-fill-short{min-width:95px}.exam-rules{border:1px solid #aaa;padding:10px;margin:22px 0;font-size:12px}.exam-question-list{margin-top:16px}.exam-key-item{border:1px solid #d5dbe5;border-radius:8px;padding:10px;margin:8px 0;background:#fff}.exam-key-item>div{margin-top:5px}.exam-key-paper{font-family:Arial,sans-serif;color:#111;background:#fff;padding:24px;max-width:900px;margin:0 auto}.exam-key-paper .exam-key-heading{text-align:center;border-bottom:2px solid #222;padding:12px 0;margin-bottom:18px;font-size:15px}.exam-question{margin:0 0 20px;break-inside:avoid;page-break-inside:avoid}.exam-question-title{font-size:14px;font-weight:700;margin-bottom:8px}.exam-options{padding-left:20px}.exam-option{font-size:13px;margin:5px 0}.exam-answer{font-size:13px;color:#526078}.feature-button-row{display:flex;gap:8px;flex-wrap:wrap}.feature-empty{padding:20px;text-align:center;color:#63708a;background:#f8faff;border-radius:10px}@media(max-width:700px){.feature-fields{grid-template-columns:1fr}}@media print{body *{visibility:hidden!important}#examPrintArea,#examPrintArea *{visibility:visible!important}#examPrintArea{position:absolute!important;left:0!important;top:0!important;width:100%!important;border:0!important;box-shadow:none!important}.exam-paper{padding:0!important}.exam-paper .exam-instructions{margin-bottom:20px}}";
 document.head.appendChild(style);
@@ -840,7 +941,7 @@ function buildAutomaticActivity({subject,topic,product,complexity,duration,cours
  const learningOutcome="Al finalizar la actividad, el estudiante "+verb+" los conceptos y procedimientos de "+focusText+" y demostrará su comprensión mediante "+config.output+", con información organizada, argumentos pertinentes y conclusiones congruentes con el nivel "+level.toLowerCase()+".";
  const actionVerb=level==="Básica"?"describirá y ejemplificará":level==="Avanzada"?"integrará, evaluará y justificará": "analizará, relacionará y aplicará";
  const objectiveSpecific="El estudiante "+actionVerb+" al menos los aspectos centrales de "+focusText+" y elaborará "+config.output+" que incluya los elementos solicitados, evidencia o sustento pertinente y conclusiones verificables.";
- const skillSet=productName==="Presentación y exposición"?"investigación documental, síntesis, comunicación oral, diseño de apoyos visuales y argumentación":productName==="Mapa conceptual o comparativo"?"análisis, clasificación, jerarquización, establecimiento de relaciones y comunicación visual":productName==="Proyecto aplicado"?"diagnóstico, planeación, aplicación de conocimientos, solución de problemas y evaluación":productName==="Estudio de caso"?"observación, análisis crítico, aplicación conceptual, toma de decisiones y argumentación": "búsqueda y valoración de información, análisis, síntesis, redacción técnica y comunicación académica";
+ const skillSet=productName==="Presentación"?"síntesis de información, organización de ideas, comunicación visual, diseño digital y selección de fuentes":productName==="Exposición"?"comunicación oral, dominio conceptual, argumentación, escucha activa y manejo del tiempo":productName==="Presentación y exposición"?"investigación documental, síntesis, comunicación oral, diseño de apoyos visuales y argumentación":productName==="Mapa conceptual o comparativo"?"análisis, clasificación, jerarquización, establecimiento de relaciones y comunicación visual":productName==="Proyecto aplicado"?"diagnóstico, planeación, aplicación de conocimientos, solución de problemas y evaluación":productName==="Estudio de caso"?"observación, análisis crítico, aplicación conceptual, toma de decisiones y argumentación":"búsqueda y valoración de información, análisis, síntesis, redacción técnica y comunicación académica";
  const skills="Se fortalecerán las siguientes habilidades: "+skillSet+". El nivel de desempeño esperado será "+(level==="Básica"?"introductorio y guiado":level==="Avanzada"?"autónomo, crítico e integrador":"analítico y autónomo")+".";
  const instructions="Elabora "+config.noun+" sobre la asignatura "+subject+". Trabaja exclusivamente los temas indicados: "+focusText+". Ajusta el desarrollo al nivel "+level.toLowerCase()+" y entrega "+config.output+". Atiende todos los requisitos y criterios de la rúbrica. Toda afirmación técnica deberá ser explicable y, cuando provenga de una fuente externa, identificable. No inventes datos ni presentes supuestos como hechos.";
  const steps=config.outline.map((step,index)=>step);
@@ -880,10 +981,23 @@ bind("generateActivity","click",()=>{
    duration:$f("genDuration").value,courseSyllabus:uploadedCourseSyllabus,
    courseTopics:uploadedCourseTopics,selectedTopics:selectedSyllabusTopics
   });
-  $f("genObjective").value=response.objective;
-  $f("genLearning").value=response.learningOutcome;
-  $f("genSpecificObjective").value=response.objectiveSpecific;
-  $f("genSkills").value=response.skills;
+  response.objective=$f("genObjective").value;
+  response.learningOutcome=$f("genLearning").value;
+  response.objectiveSpecific=$f("genSpecificObjective").value;
+  response.skills=$f("genSkills").value;
+  response.sourceText=[
+   "INSTITUTO UNIVERSITARIO DEL NORTE","RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX",
+   "ASIGNATURA\n"+subject,"TEMAS\n"+topic,
+   "OBJETIVO GENERAL\n"+response.objective,
+   "APRENDIZAJE ESPERADO\n"+response.learningOutcome,
+   "OBJETIVO ESPECÍFICO\n"+response.objectiveSpecific,
+   "HABILIDADES A DESARROLLAR\n"+response.skills,
+   "INSTRUCCIONES\n"+response.instructions,
+   "ACTIVIDADES A DESARROLLAR\n"+response.steps.map((item,index)=>(index+1)+". "+item).join("\n"),
+   "PRODUCTO\n"+response.product,
+   "REQUISITOS\n"+response.requirements.join("\n"),
+   "RÚBRICA\n"+response.rubric.map((item,index)=>(index+1)+". "+item.criterion+" ("+item.points+" puntos): "+item.description).join("\n")
+  ].join("\n\n");
   featureState.generated=response;
   renderGeneratedActivityPreview(response);
   $f("generatorStatus").textContent="Actividad generada sin IA. La rúbrica suma exactamente 50 puntos.";
