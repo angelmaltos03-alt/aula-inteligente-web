@@ -141,43 +141,7 @@ const GENERATOR_PEDAGOGICAL_DEFAULTS={
   objectiveSpecific:"Preparar y desarrollar una exposición con introducción, desarrollo y conclusión, explicar los conceptos principales, utilizar apoyos pertinentes y responder preguntas sobre el tema.",
   skills:"Comunicación oral, dominio conceptual, expresión verbal, argumentación, escucha activa, manejo del tiempo, seguridad al presentar y respuesta a preguntas."
  },
- "Presentación":{
-   noun:"una presentación académica",
-   output:"una presentación visual en diapositivas",
-   outline:["Define el propósito de la presentación y organiza los temas en una secuencia lógica.","Selecciona las ideas, conceptos y datos esenciales de cada tema.","Distribuye la información en diapositivas con títulos claros, texto breve y apoyos visuales pertinentes.","Incluye ejemplos o aplicaciones que ayuden a comprender los contenidos.","Cierra con una síntesis de las ideas principales e identifica las fuentes consultadas."],
-   requirements:["Portada con asignatura, tema y datos de identificación.","Diapositivas organizadas con introducción, desarrollo y cierre.","Información precisa, sintetizada y relacionada con los temas del curso.","Recursos visuales legibles y pertinentes, sin saturación de texto.","Conclusión y fuentes de consulta identificables."],
-   rubric:[
-    ["Selección y precisión del contenido","Selecciona información pertinente y presenta conceptos correctos y relacionados con los temas solicitados."],
-    ["Organización y secuencia visual","Distribuye las ideas con una estructura lógica, títulos claros y jerarquía de información."],
-    ["Síntesis y claridad","Resume la información sin perder los elementos esenciales y utiliza redacción comprensible."],
-    ["Diseño y recursos visuales","Integra tipografía, imágenes, esquemas o gráficos legibles y adecuados al contenido."],
-    ["Integración y referencias","Relaciona los apartados, presenta una conclusión y reconoce las fuentes utilizadas."]]
-  },
-  "Exposición":{
-   noun:"una exposición oral académica",
-   output:"una exposición oral estructurada, con apoyo visual cuando sea pertinente",
-   outline:["Revisa los temas y establece el propósito de la exposición.","Prepara una secuencia con introducción, desarrollo y conclusión.","Explica los conceptos con tus propias palabras y utiliza ejemplos pertinentes.","Mantén claridad, ritmo y continuidad durante la presentación oral.","Concluye recuperando las ideas centrales y responde preguntas con fundamento."],
-   requirements:["Guion o esquema de los puntos que se van a explicar.","Introducción que presente el tema y su propósito.","Desarrollo oral ordenado y conceptualmente correcto.","Ejemplos o aplicaciones relacionados con los contenidos.","Conclusión y respuesta fundamentada a preguntas."],
-   rubric:[
-    ["Dominio del contenido","Explica los conceptos y procedimientos con precisión y demuestra comprensión de los temas."],
-    ["Organización de la exposición","Presenta introducción, desarrollo y cierre en una secuencia coherente."],
-    ["Claridad y comunicación oral","Utiliza lenguaje comprensible, volumen y ritmo adecuados y mantiene continuidad en la explicación."],
-    ["Argumentación e interacción","Sustenta las explicaciones, utiliza ejemplos pertinentes y responde preguntas de manera fundamentada."],
-    ["Manejo del tiempo y apoyos","Administra el tiempo y utiliza apoyos visuales o materiales pertinentes cuando son necesarios."]]
-  },
-  "Presentación y exposición":{
-   noun:"una presentación y exposición académica",
-   output:"una presentación visual y una exposición oral",
-   outline:["Organiza los temas en una secuencia lógica, desde los conceptos fundamentales hasta sus aplicaciones.","Prepara diapositivas o apoyos visuales con ideas clave, esquemas, tablas o ejemplos pertinentes.","Explica los conceptos con tus propias palabras y relaciona los contenidos entre sí.","Incluye ejemplos o aplicaciones vinculados con la asignatura, sin presentar datos no verificados.","Cierra con conclusiones y atiende preguntas con argumentos y referencias."],
-   requirements:["Presentación con título, propósito y secuencia temática.","Diapositivas legibles, sintéticas y con recursos visuales pertinentes.","Explicación oral clara y dominio de los conceptos.","Ejemplos o aplicaciones sustentados en información verificable.","Conclusiones y fuentes consultadas."],
-   rubric:[
-    ["Dominio y precisión conceptual","Explica los conceptos del temario con precisión y distingue sus elementos relevantes."],
-    ["Organización y secuencia","Estructura la exposición con introducción, desarrollo y cierre, manteniendo continuidad lógica."],
-    ["Calidad del apoyo visual","Utiliza diapositivas, esquemas o recursos legibles, pertinentes y que apoyan la explicación sin saturar de texto."],
-    ["Análisis y aplicación","Relaciona los contenidos con ejemplos o aplicaciones y justifica las conexiones presentadas."],
-    ["Comunicación oral y fuentes","Expone con claridad, responde preguntas con fundamento e identifica las fuentes consultadas."]]
-  },
-  "Mapa conceptual o comparativo":{
+ "Mapa conceptual o comparativo":{
   objective:"Representar y relacionar los conceptos fundamentales de la asignatura mediante una organización visual que permita reconocer jerarquías, características, semejanzas y diferencias.",
   learningOutcome:"Al finalizar la actividad, el estudiante clasificará conceptos, establecerá relaciones entre ellos y distinguirá semejanzas y diferencias mediante conectores, categorías o criterios pertinentes.",
   objectiveSpecific:"Seleccionar los conceptos esenciales, organizarlos jerárquicamente o por criterios de comparación y elaborar un mapa o cuadro que muestre relaciones correctas y comprensibles.",
@@ -206,7 +170,9 @@ function loadGeneratorProductDefaults(force=false){
   if(!input)return;
   const current=input.value.trim();
   const previous=previousGeneratorDefaults?.[key];
-  if(force||!current||(previous!==undefined&&current===previous))input.value=next[key];
+  const invalidLiteral=/^(?:undefined|null|indefinido)$/i.test(current);
+  const suggested=String(next?.[key]??"");
+  if(force||!current||invalidLiteral||(previous!==undefined&&current===previous))input.value=suggested;
  });
  previousGeneratorDefaults={...next};
  const status=$f("genDefaultsStatus");
@@ -897,6 +863,42 @@ function buildAutomaticActivity({subject,topic,product,complexity,duration,cours
     ["Análisis y aplicación","Relaciona los contenidos con ejemplos o aplicaciones y justifica las conexiones presentadas."],
     ["Comunicación oral y fuentes","Expone con claridad, responde preguntas con fundamento e identifica las fuentes consultadas."]]
   },
+  "Presentación":{
+   noun:"una presentación académica",
+   output:"una presentación visual en diapositivas",
+   outline:["Define el propósito de la presentación y organiza los temas en una secuencia lógica.","Selecciona las ideas, conceptos y datos esenciales de cada tema.","Distribuye la información en diapositivas con títulos claros, texto breve y apoyos visuales pertinentes.","Incluye ejemplos o aplicaciones que ayuden a comprender los contenidos.","Cierra con una síntesis de las ideas principales e identifica las fuentes consultadas."],
+   requirements:["Portada con asignatura, tema y datos de identificación.","Diapositivas organizadas con introducción, desarrollo y cierre.","Información precisa, sintetizada y relacionada con los temas del curso.","Recursos visuales legibles y pertinentes, sin saturación de texto.","Conclusión y fuentes de consulta identificables."],
+   rubric:[
+    ["Selección y precisión del contenido","Selecciona información pertinente y presenta conceptos correctos y relacionados con los temas solicitados."],
+    ["Organización y secuencia visual","Distribuye las ideas con una estructura lógica, títulos claros y jerarquía de información."],
+    ["Síntesis y claridad","Resume la información sin perder los elementos esenciales y utiliza redacción comprensible."],
+    ["Diseño y recursos visuales","Integra tipografía, imágenes, esquemas o gráficos legibles y adecuados al contenido."],
+    ["Integración y referencias","Relaciona los apartados, presenta una conclusión y reconoce las fuentes utilizadas."]]
+  },
+  "Exposición":{
+   noun:"una exposición oral académica",
+   output:"una exposición oral estructurada, con apoyo visual cuando sea pertinente",
+   outline:["Revisa los temas y establece el propósito de la exposición.","Prepara una secuencia con introducción, desarrollo y conclusión.","Explica los conceptos con tus propias palabras y utiliza ejemplos pertinentes.","Mantén claridad, ritmo y continuidad durante la presentación oral.","Concluye recuperando las ideas centrales y responde preguntas con fundamento."],
+   requirements:["Guion o esquema de los puntos que se van a explicar.","Introducción que presente el tema y su propósito.","Desarrollo oral ordenado y conceptualmente correcto.","Ejemplos o aplicaciones relacionados con los contenidos.","Conclusión y respuesta fundamentada a preguntas."],
+   rubric:[
+    ["Dominio del contenido","Explica los conceptos y procedimientos con precisión y demuestra comprensión de los temas."],
+    ["Organización de la exposición","Presenta introducción, desarrollo y cierre en una secuencia coherente."],
+    ["Claridad y comunicación oral","Utiliza lenguaje comprensible, volumen y ritmo adecuados y mantiene continuidad en la explicación."],
+    ["Argumentación e interacción","Sustenta las explicaciones, utiliza ejemplos pertinentes y responde preguntas de manera fundamentada."],
+    ["Manejo del tiempo y apoyos","Administra el tiempo y utiliza apoyos visuales o materiales pertinentes cuando son necesarios."]]
+  },
+  "Presentación y exposición":{
+   noun:"una presentación y exposición académica",
+   output:"una presentación visual y una exposición oral",
+   outline:["Organiza los temas en una secuencia lógica, desde los conceptos fundamentales hasta sus aplicaciones.","Prepara diapositivas o apoyos visuales con ideas clave, esquemas, tablas o ejemplos pertinentes.","Explica los conceptos con tus propias palabras y relaciona los contenidos entre sí.","Incluye ejemplos o aplicaciones vinculados con la asignatura, sin presentar datos no verificados.","Cierra con conclusiones y atiende preguntas con argumentos y referencias."],
+   requirements:["Presentación con título, propósito y secuencia temática.","Diapositivas legibles, sintéticas y con recursos visuales pertinentes.","Explicación oral clara y dominio de los conceptos.","Ejemplos o aplicaciones sustentados en información verificable.","Conclusiones y fuentes consultadas."],
+   rubric:[
+    ["Dominio y precisión conceptual","Explica los conceptos del temario con precisión y distingue sus elementos relevantes."],
+    ["Organización y secuencia","Estructura la exposición con introducción, desarrollo y cierre, manteniendo continuidad lógica."],
+    ["Calidad del apoyo visual","Utiliza diapositivas, esquemas o recursos legibles, pertinentes y que apoyan la explicación sin saturar de texto."],
+    ["Análisis y aplicación","Relaciona los contenidos con ejemplos o aplicaciones y justifica las conexiones presentadas."],
+    ["Comunicación oral y fuentes","Expone con claridad, responde preguntas con fundamento e identifica las fuentes consultadas."]]
+  },
   "Mapa conceptual o comparativo":{
    noun:"un mapa conceptual o comparativo",
    output:"un mapa conceptual o cuadro comparativo",
@@ -981,10 +983,14 @@ bind("generateActivity","click",()=>{
    duration:$f("genDuration").value,courseSyllabus:uploadedCourseSyllabus,
    courseTopics:uploadedCourseTopics,selectedTopics:selectedSyllabusTopics
   });
-  response.objective=$f("genObjective").value;
-  response.learningOutcome=$f("genLearning").value;
-  response.objectiveSpecific=$f("genSpecificObjective").value;
-  response.skills=$f("genSkills").value;
+  const readPedagogicalField=id=>{
+   const value=String($f(id)?.value??"").trim();
+   return /^(?:undefined|null|indefinido)$/i.test(value)?"":value;
+  };
+  response.objective=readPedagogicalField("genObjective");
+  response.learningOutcome=readPedagogicalField("genLearning");
+  response.objectiveSpecific=readPedagogicalField("genSpecificObjective");
+  response.skills=readPedagogicalField("genSkills");
   response.sourceText=[
    "INSTITUTO UNIVERSITARIO DEL NORTE","RÚBRICA ESPECÍFICA DE ACTIVIDAD NEMAX",
    "ASIGNATURA\n"+subject,"TEMAS\n"+topic,
