@@ -369,3 +369,12 @@ El módulo ahora organiza el contenido extraído localmente, sin esperar una inf
 - Se puede mover una sesión entre los tres parciales y exportar la propuesta completa en CSV.
 
 La extracción del archivo sigue dependiendo del lector de cada formato y de la disponibilidad de sus bibliotecas/OCR. El análisis y la distribución de los contenidos, una vez extraído el texto, son locales y no requieren preparar Qwen3.5.
+
+
+## Sugerencias predeterminadas por producto esperado — diciembre de 2026
+
+En el módulo Generador NEMAX, el selector distingue siete productos: investigación técnica, estudio de caso, presentación, exposición, mapa conceptual o comparativo, proyecto aplicado y reporte escrito.
+
+Al seleccionar un producto, AULA precarga cuatro propuestas generales editables: objetivo general, aprendizaje esperado, objetivo específico y habilidades a desarrollar. El docente puede modificarlas, sustituirlas o borrar cualquiera de ellas antes de generar la actividad. Al cambiar de producto, las sugerencias se actualizan únicamente en los campos que sigan vacíos o con el texto predeterminado anterior; no se sobrescriben redacciones personalizadas. El botón «Restablecer propuestas predeterminadas del producto» permite recuperar las cuatro sugerencias del producto actual.
+
+La generación conserva exactamente el contenido escrito por el docente en esos cuatro campos, incluso cuando alguno se deja vacío. Las instrucciones, pasos, requisitos y criterios de la rúbrica continúan adaptándose al producto esperado seleccionado.
